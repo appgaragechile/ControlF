@@ -1,0 +1,2898 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CF (Control de Flotas)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    /* Scrollbars limpios */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Estilos dedicados para exportación a PDF (impresión limpia A4) */
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      aside, header, #toastContainer, #modalBackdrop, #confirmBackdrop, .no-print { display: none !important; }
+      main { padding: 0 !important; overflow: visible !important; }
+      #reportPrintArea {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+      }
+      .print-break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
+    }
+  </style>
+<style>
+  body{font-family:Barlow,Inter,sans-serif;background:#eef2f9}
+  #sidebar{background:linear-gradient(170deg,#14245c,#0c1433)}
+  body>div header{border-top:4px solid #2563eb}
+  #mainContent .bg-white{border-color:#dbe3f0;box-shadow:0 2px 10px #1b2a5a0f}
+  #mainContent thead tr,#mainContent tr.bg-slate-50{background:#e4ecfb}
+  #mainContent .grid.xl\:grid-cols-4>div{border-top:5px solid #2563eb}
+  #mainContent .grid.xl\:grid-cols-4>div:nth-child(2){border-top-color:#0f9f6e}
+  #mainContent .grid.xl\:grid-cols-4>div:nth-child(3){border-top-color:#d97706}
+  #mainContent .grid.xl\:grid-cols-4>div:nth-child(4){border-top-color:#dc2626}
+  .tarjeta{background:color-mix(in srgb,var(--c) 9%,#fff);border-left:6px solid var(--c);border-radius:12px;padding:16px}
+  .tarjeta p{font-size:13px;color:#475569}.tarjeta strong{font-size:30px;color:var(--c)}
+  .grafico{background:#fff;border:1px solid #dbe3f0;border-radius:12px;padding:16px;break-inside:avoid}
+  .grafico figcaption{font-weight:700;margin-bottom:8px}
+  .fila{display:grid;grid-template-columns:72px 1fr 68px;gap:8px;align-items:center;font-size:12px;margin:7px 0}
+  .fila b{text-align:right}.pista{background:#eef2f9;border-radius:4px;height:14px;overflow:hidden}.pista div{height:100%}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Contenedor principal -->
+  <div class="flex flex-1 min-h-screen overflow-hidden">
+
+    <!-- Overlay móvil para sidebar -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+    <!-- Barra Lateral (Sidebar) -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl">
+      <!-- Logo / Marca -->
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/30 font-extrabold text-white text-lg">
+            CF
+          </div>
+          <div>
+            <h1 class="font-bold text-base leading-tight text-white">Control de Flotas</h1>
+            <p class="text-[11px] text-slate-400">Gestión &amp; Mantenimiento</p>
+          </div>
+        </div>
+        <button class="lg:hidden text-slate-400 hover:text-white p-1" onclick="toggleSidebar(false)" aria-label="Cerrar menú">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Navegación -->
+      <nav class="flex-1 overflow-y-auto p-3 space-y-1" id="navMenu">
+        <!-- Se renderiza dinámicamente -->
+      </nav>
+
+      <!-- Footer sidebar con versión y estado -->
+      <div class="p-4 border-t border-slate-800 text-xs text-slate-400">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="text-slate-300 font-medium">Base local activa</span>
+        </div>
+        <p class="text-[11px] leading-relaxed">Persistencia automática en <code class="text-slate-300">localStorage</code>. Exporta JSON para respaldos externos.</p>
+      </div>
+    </aside>
+
+    <!-- Área de contenido -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Barra superior (Header) -->
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20">
+        <div class="flex items-center gap-3">
+          <button class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" onclick="toggleSidebar(true)" aria-label="Abrir menú">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div>
+            <h2 id="pageTitle" class="text-lg sm:text-xl font-bold text-slate-900">Dashboard</h2>
+            <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block">Resumen general operativo de la flota</p>
+          </div>
+        </div>
+
+        <!-- Acciones globales de respaldo -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportBackupJSON()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+            <span class="hidden sm:inline">Exportar JSON</span>
+          </button>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+            <span class="hidden sm:inline">Importar JSON</span>
+            <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" onchange="importBackupJSON(event)" />
+          </label>
+          <button onclick="confirmRestoreSampleData()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.64 18.36A9 9 0 0018.36 5.64M18.36 18.36A9 9 0 005.64 5.64"/></svg>
+            <span class="hidden md:inline">Restaurar ejemplos</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Contenedor principal de vistas -->
+      <main id="mainContent" class="flex-1 p-4 sm:p-6 overflow-y-auto fade-in">
+        <!-- Se renderiza dinámicamente según el módulo activo -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Contenedor de Toasts (Notificaciones) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
+
+  <!-- Modal Genérico -->
+  <div id="modalBackdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div id="modalPanel" class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="modalTitle" class="font-bold text-slate-900 text-lg">Formulario</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800 transition" aria-label="Cerrar modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmación Personalizado (Sin alert/confirm nativo) -->
+  <div id="confirmBackdrop" class="fixed inset-0 bg-slate-900/60 z-[60] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 fade-in">
+      <h4 id="confirmTitle" class="text-lg font-bold text-slate-900 mb-2">Confirmar acción</h4>
+      <p id="confirmMessage" class="text-sm text-slate-600 mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="resolveConfirm(false)" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancelar</button>
+        <button id="confirmOkBtn" onclick="resolveConfirm(true)" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * CF (Control de Flotas) - Lógica principal y persistencia localStorage
+     * Basado fielmente en el Respaldo Técnico AppSheet (singular: Registro_Mantenimiento)
+     *************************************************************************/
+
+    const STORAGE_KEY = 'cf_control_flotas_db_v1';
+
+    // Catálogos ENUM según especificación
+    const ENUMS = {
+      TIPO_VEHICULO: ['Camión', 'Tractocamión', 'Rampla', 'Semirremolque', 'Carro', 'Furgón', 'Camioneta', 'Otro'],
+      ESTADO_VEHICULO: ['Activo', 'Inactivo', 'En reparación'],
+      LICENCIA: ['A2', 'A4', 'A5', 'Otra'],
+      ESTADO_SIMPLE: ['Activo', 'Inactivo'],
+      MODO_CONTROL: ['Automático', 'Manual'],
+      INTERVALO_KM: [10000, 20000, 30000],
+      TIPO_MANTENIMIENTO: ['FRENOS', 'MOTOR', 'CAJA', 'DIFERENCIAL', 'SUSPENSION', 'MAZAS Y RODADOS'],
+      CATEGORIA_DETALLE: ['motor', 'caja', 'diferencial', 'frenos', 'suspensión', 'mazas y rodados', 'otro'],
+      COMPONENTE_DETALLE: [
+        'aceite motor', 'filtros', 'aceites caja/diferencial/mazas',
+        'balatas', 'discos', 'rodamientos', 'retenes',
+        'amortiguadores', 'bolsas de aire', 'otro'
+      ],
+      CALIDAD: ['Alta', 'Media', 'Básica'],
+      UNIDAD: ['Litros', 'Unidades', 'Kilogramos', 'Gramos', 'Metros', 'Juegos', 'Pares'],
+      ESTADO_REPARACION: ['Pendiente', 'En proceso', 'Completada']
+    };
+
+    // Generador UNIQUEID simple estilo AppSheet
+    function uniqueId(prefix = '') {
+      const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const ts = Date.now().toString(36).slice(-4).toUpperCase();
+      return prefix ? `${prefix}-${ts}${rand}` : `${ts}${rand}`;
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return d.toISOString().split('T')[0];
+    }
+
+    function nowDateTimeLocal() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function formatNumber(n) {
+      if (n === null || n === undefined || n === '' || isNaN(Number(n))) return '0';
+      return Number(n).toLocaleString('es-CL');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Datos de ejemplo realistas (flota chilena)
+    function createSampleData() {
+      return {
+        Conductores: [
+          {
+            ID_CONDUCTOR: 'COND-001',
+            NOMBRE: 'Juan Carlos Soto Muñoz',
+            RUT: '15.482.391-4',
+            TELEFONO: '+56 9 8451 2230',
+            LICENCIA: 'A5',
+            VENCIMIENTO_LICENCIA: '2028-04-15',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Especialista en ruta sur y carga refrigerada.'
+          },
+          {
+            ID_CONDUCTOR: 'COND-002',
+            NOMBRE: 'Pedro Andrés Rojas Silva',
+            RUT: '16.920.114-7',
+            TELEFONO: '+56 9 7712 8894',
+            LICENCIA: 'A5',
+            VENCIMIENTO_LICENCIA: '2027-09-30',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Habilitado para transporte de contenedores.'
+          },
+          {
+            ID_CONDUCTOR: 'COND-003',
+            NOMBRE: 'Luis Alberto Vera Díaz',
+            RUT: '14.205.678-K',
+            TELEFONO: '+56 9 6340 5102',
+            LICENCIA: 'A4',
+            VENCIMIENTO_LICENCIA: '2027-02-20',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Reparto urbano y regional RM.'
+          }
+        ],
+        Vehiculos: [
+          {
+            ID_VEHICULO: 'VEH-001',
+            PATENTE: 'KWRT-45',
+            TIPO_VEHICULO: 'Tractocamión',
+            MARCA: 'Volvo',
+            MODELO: 'FH 500',
+            VIN: 'YV2RT40A8LA123456',
+            AÑO: 2022,
+            CONDUCTOR: 'COND-001',
+            KM_ACTUAL: 185400,
+            FECHA_ULTIMO_KM: '2026-12-20',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Unidad principal ruta Santiago - Puerto Montt.'
+          },
+          {
+            ID_VEHICULO: 'VEH-002',
+            PATENTE: 'PLHJ-82',
+            TIPO_VEHICULO: 'Camión',
+            MARCA: 'Mercedes-Benz',
+            MODELO: 'Actros 2651',
+            VIN: 'WDB9634031L654321',
+            AÑO: 2021,
+            CONDUCTOR: 'COND-002',
+            KM_ACTUAL: 142800,
+            FECHA_ULTIMO_KM: '2026-12-18',
+            ESTADO: 'En reparación',
+            OBSERVACIONES: 'En taller por revisión de sistema de frenos.'
+          },
+          {
+            ID_VEHICULO: 'VEH-003',
+            PATENTE: 'SRPL-19',
+            TIPO_VEHICULO: 'Rampla',
+            MARCA: 'Randon',
+            MODELO: 'SR FG 3 Ejes',
+            VIN: '9ADG12430NM987654',
+            AÑO: 2023,
+            CONDUCTOR: 'COND-001',
+            KM_ACTUAL: 64200,
+            FECHA_ULTIMO_KM: '2026-12-15',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Rampla plana 13.6 metros.'
+          },
+          {
+            ID_VEHICULO: 'VEH-004',
+            PATENTE: 'FGTR-60',
+            TIPO_VEHICULO: 'Camioneta',
+            MARCA: 'Toyota',
+            MODELO: 'Hilux 2.8 4x4',
+            VIN: '8AJBA3CD901234999',
+            AÑO: 2024,
+            CONDUCTOR: 'COND-003',
+            KM_ACTUAL: 31500,
+            FECHA_ULTIMO_KM: '2026-12-22',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Apoyo mecánico y supervisión en terreno.'
+          }
+        ],
+        Sistemas: [
+          { ID_SISTEMA: 'SIS-001', NOMBRE_SISTEMA: 'Motor', TIPO_VEHICULO: 'Tractocamión', DESCRIPCION: 'Bloque, admisión, lubricación y refrigeración.', ESTADO: 'Activo' },
+          { ID_SISTEMA: 'SIS-002', NOMBRE_SISTEMA: 'Frenos', TIPO_VEHICULO: 'Camión', DESCRIPCION: 'Sistema neumático, balatas, discos y válvulas.', ESTADO: 'Activo' },
+          { ID_SISTEMA: 'SIS-003', NOMBRE_SISTEMA: 'Suspensión', TIPO_VEHICULO: 'Rampla', DESCRIPCION: 'Bolsas de aire, amortiguadores y paquetes.', ESTADO: 'Activo' },
+          { ID_SISTEMA: 'SIS-004', NOMBRE_SISTEMA: 'Transmisión y Caja', TIPO_VEHICULO: 'Tractocamión', DESCRIPCION: 'Embrague, caja de cambios y cardán.', ESTADO: 'Activo' }
+        ],
+        Componentes: [
+          { ID_COMPONENTE: 'CMP-001', ID_SISTEMA: 'SIS-001', NOMBRE_COMPONENTE: 'Filtro de aire secundario', DESCRIPCION: 'Elemento filtrante de seguridad.', ESTADO: 'Activo' },
+          { ID_COMPONENTE: 'CMP-002', ID_SISTEMA: 'SIS-001', NOMBRE_COMPONENTE: 'Bomba de agua', DESCRIPCION: 'Circulación de refrigerante.', ESTADO: 'Activo' },
+          { ID_COMPONENTE: 'CMP-003', ID_SISTEMA: 'SIS-002', NOMBRE_COMPONENTE: 'Balatas traseras', DESCRIPCION: 'Juego de balatas eje motriz.', ESTADO: 'Activo' },
+          { ID_COMPONENTE: 'CMP-004', ID_SISTEMA: 'SIS-002', NOMBRE_COMPONENTE: 'Pulmón de freno', DESCRIPCION: 'Actuador neumático Maxi Brake.', ESTADO: 'Activo' },
+          { ID_COMPONENTE: 'CMP-005', ID_SISTEMA: 'SIS-003', NOMBRE_COMPONENTE: 'Bolsa de aire', DESCRIPCION: 'Pulmón de suspensión neumática.', ESTADO: 'Activo' },
+          { ID_COMPONENTE: 'CMP-006', ID_SISTEMA: 'SIS-004', NOMBRE_COMPONENTE: 'Retén de salida', DESCRIPCION: 'Retén eje salida caja.', ESTADO: 'Activo' }
+        ],
+        Planes_Mantenimiento: [
+          {
+            ID_PLAN: 'PLAN-001',
+            NOMBRE_PLAN: 'Mantención Motor Pesados 20K',
+            TIPO_VEHICULO: 'Tractocamión',
+            MODO_CONTROL: 'Automático',
+            INTERVALO_KM: 20000,
+            ALERTA_KM: 2000,
+            TIPO_MANTENIMIENTO: 'MOTOR',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Cambio de aceite sintético y filtros. Cada 3 eventos cambiar filtro secundario.'
+          },
+          {
+            ID_PLAN: 'PLAN-002',
+            NOMBRE_PLAN: 'Inspección Frenos 10K',
+            TIPO_VEHICULO: 'Camión',
+            MODO_CONTROL: 'Manual',
+            INTERVALO_KM: 10000,
+            ALERTA_KM: 2000,
+            TIPO_MANTENIMIENTO: 'FRENOS',
+            ESTADO: 'Activo',
+            OBSERVACIONES: 'Revisión de desgaste de balatas y estanqueidad de aire.'
+          }
+        ],
+        Registro_Kilometraje: [
+          {
+            ID_KM: 'KM-001',
+            ID_VEHICULO: 'VEH-001',
+            CONDUCTOR: 'COND-001',
+            KM_REGISTRADO: 185400,
+            FECHA_REGISTRO: '2026-12-20',
+            REGISTRADO_POR: 'operaciones@cf-flota.cl',
+            OBSERVACIONES: 'Lectura cierre viaje Temuco.'
+          },
+          {
+            ID_KM: 'KM-002',
+            ID_VEHICULO: 'VEH-004',
+            CONDUCTOR: 'COND-003',
+            KM_REGISTRADO: 31500,
+            FECHA_REGISTRO: '2026-12-22',
+            REGISTRADO_POR: 'jefe.flota@cf-flota.cl',
+            OBSERVACIONES: 'Control semanal.'
+          }
+        ],
+        Registro_Mantenimiento: [
+          {
+            ID_MANTENIMIENTO: 'MNT-001',
+            ID_VEHICULO: 'VEH-001',
+            FECHA_MANTENIMIENTO: '2026-08-10',
+            KM_MANTENIMIENTO: 145000,
+            TIPO_MANTENIMIENTO: 'MOTOR',
+            ID_PLAN: 'PLAN-001',
+            INTERVALO_KM: 20000,
+            PROXIMO_KM: 165000,
+            RESPONSABLE: 'Taller Central',
+            OBSERVACIONES: 'Primer servicio motor registrado.',
+            NUM_MANTENIMIENTO_MOTOR: 1,
+            FILTRO_SECUNDARIO_CAMBIADO: false
+          },
+          {
+            ID_MANTENIMIENTO: 'MNT-002',
+            ID_VEHICULO: 'VEH-001',
+            FECHA_MANTENIMIENTO: '2026-10-15',
+            KM_MANTENIMIENTO: 165200,
+            TIPO_MANTENIMIENTO: 'MOTOR',
+            ID_PLAN: 'PLAN-001',
+            INTERVALO_KM: 20000,
+            PROXIMO_KM: 185200,
+            RESPONSABLE: 'Taller Central',
+            OBSERVACIONES: 'Segundo servicio motor. Próximo requiere filtro secundario.',
+            NUM_MANTENIMIENTO_MOTOR: 2,
+            FILTRO_SECUNDARIO_CAMBIADO: false
+          }
+        ],
+        Detalle_Mantenimiento: [
+          {
+            ID_DETALLE: 'DET-001',
+            ID_MANTENIMIENTO: 'MNT-001',
+            CATEGORIA: 'motor',
+            COMPONENTE: 'aceite motor',
+            MARCA_MODELO_REFERENCIA: 'Shell Rimula R6',
+            CALIDAD: 'Alta',
+            DESCRIPCION_ACEITE: '10W-40 Sintético',
+            CANTIDAD: 36,
+            UNIDAD: 'Litros',
+            CAMBIO_REALIZADO: true,
+            OBSERVACIONES: 'Cambio completo con filtro.'
+          },
+          {
+            ID_DETALLE: 'DET-002',
+            ID_MANTENIMIENTO: 'MNT-002',
+            CATEGORIA: 'motor',
+            COMPONENTE: 'filtros',
+            MARCA_MODELO_REFERENCIA: 'Donaldson P55',
+            CALIDAD: 'Alta',
+            DESCRIPCION_ACEITE: '',
+            CANTIDAD: 2,
+            UNIDAD: 'Unidades',
+            CAMBIO_REALIZADO: true,
+            OBSERVACIONES: 'Filtro aceite y combustible.'
+          }
+        ],
+        Registro_Fallas: [
+          {
+            ID_FALLA: 'FAL-001',
+            FECHA_REGISTRO: '2026-12-18',
+            ID_VEHICULO: 'VEH-002',
+            CONDUCTOR: 'COND-002',
+            ID_SISTEMA: 'SIS-002',
+            ID_COMPONENTE: 'CMP-004',
+            KM_FALLA: 142800,
+            DESCRIPCION_FALLA: 'Pérdida de aire en pulmón de freno eje trasero izquierdo.',
+            FECHA_INICIO_REPARACION: '2026-12-18T09:00',
+            FECHA_TERMINO_REPARACION: '',
+            ESTADO_REPARACION: 'En proceso',
+            RESPONSABLE: 'Mecánico Jorge Pino',
+            OBSERVACIONES: 'Esperando repuesto original.'
+          }
+        ]
+      };
+    }
+
+
+    // ===== Identidad del taller =====
+    const cfg = () => db.config || {};
+    const empresa = () => cfg().nombre || 'Control de Flotas';
+    const slug = () => empresa().normalize('NFD').replace(/[^a-zA-Z0-9]+/g, '_');
+    const logoOk = () => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(cfg().logo || '') ? cfg().logo : '';
+    function applyBranding() {
+      document.title = empresa();
+      const h = document.querySelector('#sidebar h1');
+      h.textContent = empresa();
+      const box = h.parentElement.previousElementSibling;
+      box.innerHTML = logoOk() ? `<img src="${logoOk()}" alt="" class="w-full h-full object-contain rounded-xl bg-white">` : escapeHtml(empresa().slice(0, 2).toUpperCase());
+    }
+    function renderConfig() {
+      const campo = (k, t) => `<label class="block text-sm">${t}<input name="${k}" value="${escapeHtml(cfg()[k] || '')}" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2"></label>`;
+      return `<form onsubmit="saveConfig(event)" class="bg-white border border-slate-200 rounded-xl p-5 max-w-xl space-y-3">
+        ${campo('nombre','Nombre del taller')}${campo('rut','RUT')}${campo('direccion','Dirección')}${campo('telefono','Teléfono')}${campo('correo','Correo')}
+        <label class="block text-sm">Logo (PNG o JPG)<input type="file" accept="image/png,image/jpeg" onchange="subirLogo(event)" class="mt-1 block text-sm"></label>
+        <button class="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-semibold">Guardar configuración</button></form>`;
+    }
+    function saveConfig(e) {
+      e.preventDefault();
+      db.config = { ...cfg(), ...Object.fromEntries([...new FormData(e.target)].filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, v.trim()])) };
+      saveDB(); applyBranding(); showToast('Configuración guardada.');
+    }
+    function subirLogo(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 200 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = img.width * k; c.height = img.height * k;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        db.config = { ...cfg(), logo: c.toDataURL('image/png') };
+        saveDB(); applyBranding(); URL.revokeObjectURL(img.src); showToast('Logo guardado.');
+      };
+      img.src = URL.createObjectURL(file);
+    }
+
+    // ===== Indicadores (fórmulas al estilo Fracttal) =====
+    let kpiDias = 90;
+    function calcularKPIs() {
+      const fin = Date.now(), ini = fin - kpiDias * 864e5, HT = kpiDias * 24;
+      const filas = db.Vehiculos.filter(v => v.ESTADO !== 'Inactivo').map(v => {
+        let paro = 0, n = 0;
+        db.Registro_Fallas.filter(f => f.ID_VEHICULO === v.ID_VEHICULO && f.FECHA_INICIO_REPARACION).forEach(f => {
+          const a = new Date(f.FECHA_INICIO_REPARACION).getTime();
+          const b = f.FECHA_TERMINO_REPARACION ? new Date(f.FECHA_TERMINO_REPARACION).getTime() : fin;
+          const h = (Math.min(b, fin) - Math.max(a, ini)) / 36e5;
+          if (h > 0) { paro += h; n++; }
+        });
+        paro = Math.min(paro, HT);
+        const ult = {};
+        db.Registro_Mantenimiento.filter(m => m.ID_VEHICULO === v.ID_VEHICULO && m.PROXIMO_KM).sort((a, b) => (a.FECHA_MANTENIMIENTO || '').localeCompare(b.FECHA_MANTENIMIENTO || '')).forEach(m => ult[m.TIPO_MANTENIMIENTO] = m.PROXIMO_KM);
+        const prox = Object.values(ult);
+        const plan = prox.length ? prox.filter(k => getKmVigente(v.ID_VEHICULO) < k).length / prox.length * 100 : null;
+        return { plan, patente: v.PATENTE, n, paro, disp: (HT - paro) / HT * 100, mtbf: n ? HT / n : null, mttr: n ? paro / n : null };
+      });
+      const N = filas.reduce((t, f) => t + f.n, 0), P = filas.reduce((t, f) => t + f.paro, 0), T = HT * filas.length;
+      const ultimos = {};
+      [...db.Registro_Mantenimiento].sort((a, b) => (a.FECHA_MANTENIMIENTO || '').localeCompare(b.FECHA_MANTENIMIENTO || ''))
+        .forEach(m => { if (m.PROXIMO_KM) ultimos[m.ID_VEHICULO + m.TIPO_MANTENIMIENTO] = m; });
+      const planes = Object.values(ultimos).filter(m => db.Vehiculos.some(v => v.ID_VEHICULO === m.ID_VEHICULO && v.ESTADO !== 'Inactivo'));
+      const alDia = planes.filter(m => getKmVigente(m.ID_VEHICULO) < m.PROXIMO_KM).length;
+      const f1 = x => x === null ? 'Sin datos' : x.toFixed(1).replace('.', ',');
+      return { filas, f1, resumen: [
+        ['Disponibilidad por fallas (%)', f1(T ? (T - P) / T * 100 : null)],
+        ['MTBF (horas)', f1(N ? T / N : null)],
+        ['MTTR (horas)', f1(N ? P / N : null)],
+        ['Fallas con paro', N],
+        ['Horas detenido', f1(P)],
+        ['Planes al día por km (%)', f1(planes.length ? alDia / planes.length * 100 : null)]
+      ] };
+    }
+    function tablaKPI() {
+      const { filas, f1 } = calcularKPIs();
+      return [['Patente', 'Fallas', 'Horas detenido', 'Disponibilidad %', 'MTBF h', 'MTTR h'],
+        ...filas.sort((a, b) => a.disp - b.disp).map(f => [f.patente, f.n, f1(f.paro), f1(f.disp), f1(f.mtbf), f1(f.mttr)])];
+    }
+    const COLORES = ['#0f9f6e', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
+    function graficos() {
+      const { filas, f1 } = calcularKPIs();
+      return [['disp', 'Disponibilidad por fallas (%)', 100], ['mtbf', 'MTBF (horas)'], ['mttr', 'MTTR (horas)'], ['n', 'Fallas con paro'], ['paro', 'Horas detenido'], ['plan', 'Planes al día por km (%)', 100]]
+        .map(([k, titulo, tope], i) => {
+          const max = tope || Math.max(1, ...filas.map(f => f[k] || 0));
+          return `<figure class="grafico"><figcaption>${titulo}</figcaption>${filas.map(f => `<div class="fila"><span>${escapeHtml(f.patente)}</span><div class="pista"><div style="width:${(f[k] || 0) / max * 100}%;background:${COLORES[i]}"></div></div><b>${k === 'n' ? f.n : f1(f[k])}</b></div>`).join('')}</figure>`;
+        }).join('');
+    }
+
+    // ===== Sistemas y componentes =====
+    function renderCatalogos() {
+      const item = (nombre, desc, estado, borrar) => `<li class="flex justify-between gap-3 py-2 border-t border-slate-100 text-sm"><span><b>${escapeHtml(nombre)}</b> <span class="text-xs text-slate-500">${escapeHtml(desc || '')} ${estado === 'Inactivo' ? '(Inactivo)' : ''}</span></span><button onclick="${borrar}" class="text-red-600 text-xs font-semibold">Eliminar</button></li>`;
+      const input = 'border border-slate-300 rounded-lg px-3 py-2 text-sm';
+      return `<div class="space-y-4">
+        <form onsubmit="addSistema(event)" class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2">
+          <input name="nombre" required placeholder="Nuevo sistema" class="${input}">
+          <select name="tipo" class="${input}">${ENUMS.TIPO_VEHICULO.map(t => `<option>${t}</option>`).join('')}</select>
+          <input name="desc" placeholder="Descripción" class="${input} flex-1">
+          <button class="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-semibold">Agregar sistema</button></form>
+        <div class="grid md:grid-cols-2 gap-4">${db.Sistemas.map((s, i) => `<section class="tarjeta" style="--c:${COLORES[i % 6]}">
+          <div class="flex justify-between"><h3 class="font-bold">${escapeHtml(s.NOMBRE_SISTEMA)} <span class="text-xs font-normal text-slate-500">${escapeHtml(s.TIPO_VEHICULO || '')}</span></h3><button onclick="delSistema(${i})" class="text-red-600 text-xs font-semibold">Eliminar sistema</button></div>
+          <ul class="my-2">${db.Componentes.map((c, j) => c.ID_SISTEMA === s.ID_SISTEMA ? item(c.NOMBRE_COMPONENTE, c.DESCRIPCION, c.ESTADO, `delComponente(${j})`) : '').join('')}</ul>
+          <form onsubmit="addComponente(event, ${i})" class="flex gap-2"><input name="nombre" required placeholder="Nuevo componente" class="${input} flex-1 min-w-0"><button class="bg-slate-900 text-white rounded-lg px-3 text-sm">Agregar</button></form>
+        </section>`).join('')}</div></div>`;
+    }
+    function guardarCatalogo(msg) { saveDB(); renderCurrentView(); showToast(msg); }
+    function addSistema(e) {
+      e.preventDefault(); const fd = new FormData(e.target);
+      db.Sistemas.push({ ID_SISTEMA: uniqueId('SIS'), NOMBRE_SISTEMA: fd.get('nombre').trim(), TIPO_VEHICULO: fd.get('tipo'), DESCRIPCION: fd.get('desc').trim(), ESTADO: 'Activo' });
+      guardarCatalogo('Sistema agregado.');
+    }
+    function addComponente(e, i) {
+      e.preventDefault();
+      db.Componentes.push({ ID_COMPONENTE: uniqueId('CMP'), ID_SISTEMA: db.Sistemas[i].ID_SISTEMA, NOMBRE_COMPONENTE: new FormData(e.target).get('nombre').trim(), DESCRIPCION: '', ESTADO: 'Activo' });
+      guardarCatalogo('Componente agregado.');
+    }
+    function delSistema(i) {
+      const id = db.Sistemas[i].ID_SISTEMA;
+      if (db.Componentes.some(c => c.ID_SISTEMA === id) || db.Registro_Fallas.some(f => f.ID_SISTEMA === id)) return showToast('Tiene componentes o fallas asociadas.', 'error');
+      showConfirm('Eliminar sistema', '¿Eliminar este sistema?', () => { db.Sistemas.splice(i, 1); guardarCatalogo('Sistema eliminado.'); });
+    }
+    function delComponente(j) {
+      if (db.Registro_Fallas.some(f => f.ID_COMPONENTE === db.Componentes[j].ID_COMPONENTE)) return showToast('Tiene fallas asociadas.', 'error');
+      showConfirm('Eliminar componente', '¿Eliminar este componente?', () => { db.Componentes.splice(j, 1); guardarCatalogo('Componente eliminado.'); });
+    }
+
+    function renderIndicadores() {
+      const { resumen } = calcularKPIs();
+      const [cab, ...filas] = tablaKPI();
+      const logo = logoOk() ? `<img src="${logoOk()}" alt="" class="h-12">` : '';
+      return `<div class="space-y-4">
+        <div class="no-print flex flex-wrap gap-2 text-sm">
+          <select onchange="kpiDias=Number(this.value);renderCurrentView()" class="border border-slate-300 rounded-lg px-3 py-2 bg-white">${[30, 90, 365].map(d => `<option value="${d}" ${d === kpiDias ? 'selected' : ''}>Últimos ${d} días</option>`).join('')}</select>
+          <button onclick="window.print()" class="bg-blue-600 text-white rounded-lg px-4 py-2">Guardar PDF</button>
+          <button onclick="descargarKPIs()" class="bg-slate-900 text-white rounded-lg px-4 py-2">Descargar Excel (CSV)</button>
+        </div>
+        <div class="flex items-center gap-3">${logo}<div><h2 class="font-bold text-lg">${escapeHtml(empresa())}</h2><p class="text-xs text-slate-500">${escapeHtml([cfg().rut, cfg().direccion, cfg().telefono, cfg().correo].filter(Boolean).join(', '))}<br>Indicadores de los últimos ${kpiDias} días, emitidos el ${todayISO()}</p></div></div>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">${resumen.map(([t, v], i) => `<div class="tarjeta" style="--c:${COLORES[i]}"><p>${t}</p><strong>${v}</strong></div>`).join('')}</div>
+        <div class="grid md:grid-cols-2 gap-3">${graficos()}</div>
+        <div class="bg-white border border-slate-200 rounded-xl overflow-x-auto"><table class="w-full text-sm text-left">
+          <tr class="bg-slate-50">${cab.map(c => `<th class="p-3">${c}</th>`).join('')}</tr>
+          ${filas.map(r => `<tr class="border-t border-slate-100">${r.map(c => `<td class="p-3">${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}
+        </table></div>
+        <p class="text-xs text-slate-500">Base: 24 horas por día y por vehículo no inactivo. Toda falla con inicio de reparación cuenta como paro.</p></div>`;
+    }
+    function descargarKPIs() {
+      const filas = [[empresa()], ['RUT', cfg().rut || ''], ['Período (días)', kpiDias], ['Emitido', todayISO()], [], ...calcularKPIs().resumen, [], ...tablaKPI()];
+      const csv = filas.map(r => r.map(c => `"${String(c).replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`).join(';')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `KPIs_${slug()}_${todayISO()}.csv`;
+      a.click();
+    }
+
+    // Estado global de la DB
+    let db = loadDB();
+    let currentView = 'dashboard';
+    let confirmCallback = null;
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const sample = createSampleData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+          return sample;
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        console.error('Error leyendo localStorage:', e);
+        try { localStorage.setItem(STORAGE_KEY + '_danado', localStorage.getItem(STORAGE_KEY)); } catch (_) {}
+        return createSampleData();
+      }
+    }
+
+    function saveDB() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } catch (e) {
+        showToast('Error al guardar en localStorage: ' + e.message, 'error');
+      }
+    }
+
+    /*************************************************************************
+     * FÓRMULAS Y REGLAS DE NEGOCIO (Equivalentes a AppSheet)
+     *************************************************************************/
+
+    // Equivalente a Vehiculos[KM_VIGENTE]
+    function getKmVigente(idVehiculo) {
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === idVehiculo);
+      if (!v) return 0;
+      const kmActual = Number(v.KM_ACTUAL || 0);
+      const kmLecturas = db.Registro_Kilometraje
+        .filter(r => r.ID_VEHICULO === idVehiculo)
+        .map(r => Number(r.KM_REGISTRADO || 0));
+      const kmMants = db.Registro_Mantenimiento
+        .filter(r => r.ID_VEHICULO === idVehiculo)
+        .map(r => Number(r.KM_MANTENIMIENTO || 0));
+      const kmFallas = db.Registro_Fallas
+        .filter(r => r.ID_VEHICULO === idVehiculo)
+        .map(r => Number(r.KM_FALLA || 0));
+      return Math.max(kmActual, ...kmLecturas, ...kmMants, ...kmFallas, 0);
+    }
+
+    // Equivalente a acción ACTUALIZAR_KM_DESDE_EVENTO en Vehiculos
+    // Sin duplicar filas en Registro_Kilometraje
+    function actualizarKmDesdeEvento(idVehiculo) {
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === idVehiculo);
+      if (!v) return;
+
+      const eventos = [];
+      db.Registro_Kilometraje.filter(r => r.ID_VEHICULO === idVehiculo).forEach(r => {
+        eventos.push({ km: Number(r.KM_REGISTRADO || 0), fecha: r.FECHA_REGISTRO || '' });
+      });
+      db.Registro_Mantenimiento.filter(r => r.ID_VEHICULO === idVehiculo).forEach(r => {
+        eventos.push({ km: Number(r.KM_MANTENIMIENTO || 0), fecha: r.FECHA_MANTENIMIENTO || '' });
+      });
+      db.Registro_Fallas.filter(r => r.ID_VEHICULO === idVehiculo).forEach(r => {
+        eventos.push({ km: Number(r.KM_FALLA || 0), fecha: r.FECHA_REGISTRO || '' });
+      });
+
+      const maxKm = Math.max(Number(v.KM_ACTUAL || 0), ...eventos.map(e => e.km), 0);
+      const fechas = [v.FECHA_ULTIMO_KM || '', ...eventos.map(e => e.fecha)].filter(Boolean).sort();
+      const maxFecha = fechas.length ? fechas[fechas.length - 1] : v.FECHA_ULTIMO_KM || todayISO();
+
+      v.KM_ACTUAL = maxKm;
+      v.FECHA_ULTIMO_KM = maxFecha;
+      saveDB();
+    }
+
+    // Equivalente a Registro_Mantenimiento[NUM_MANTENIMIENTO_MOTOR]
+    function calcularNumMantenimientoMotor(idVehiculo, fecha, excludeId = null) {
+      const anteriores = db.Registro_Mantenimiento.filter(m =>
+        m.ID_VEHICULO === idVehiculo &&
+        m.TIPO_MANTENIMIENTO === 'MOTOR' &&
+        m.ID_MANTENIMIENTO !== excludeId &&
+        (m.FECHA_MANTENIMIENTO || '') <= (fecha || todayISO())
+      );
+      return anteriores.length + 1;
+    }
+
+    // Recalcular correlativo MOTOR de un vehículo (mantiene consistencia al editar/eliminar)
+    function recalcularMotoresVehiculo(idVehiculo) {
+      const mants = db.Registro_Mantenimiento
+        .filter(m => m.ID_VEHICULO === idVehiculo && m.TIPO_MANTENIMIENTO === 'MOTOR')
+        .sort((a, b) => (a.FECHA_MANTENIMIENTO || '').localeCompare(b.FECHA_MANTENIMIENTO || '') || (a.KM_MANTENIMIENTO - b.KM_MANTENIMIENTO));
+      mants.forEach((m, idx) => {
+        m.NUM_MANTENIMIENTO_MOTOR = idx + 1;
+      });
+    }
+
+    // Equivalente a Registro_Fallas[HORAS_DETENIDO]
+    function calcularHorasDetenido(inicio, termino) {
+      if (!inicio) return 0;
+      const start = new Date(inicio).getTime();
+      const end = termino ? new Date(termino).getTime() : Date.now();
+      if (isNaN(start) || isNaN(end) || end < start) return 0;
+      return Math.round(((end - start) / (1000 * 60 * 60)) * 10) / 10;
+    }
+
+    // Helper nombres de referencia
+    function getConductorName(id) {
+      const c = db.Conductores.find(x => x.ID_CONDUCTOR === id);
+      return c ? c.NOMBRE : 'Sin asignar';
+    }
+    function getVehiculoLabel(id) {
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === id);
+      return v ? `${v.PATENTE} (${v.MARCA} ${v.MODELO})` : 'Desconocido';
+    }
+    function getVehiculoPatente(id) {
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === id);
+      return v ? v.PATENTE : '-';
+    }
+    function getSistemaName(id) {
+      const s = db.Sistemas.find(x => x.ID_SISTEMA === id);
+      return s ? s.NOMBRE_SISTEMA : '-';
+    }
+    function getComponenteName(id) {
+      const c = db.Componentes.find(x => x.ID_COMPONENTE === id);
+      return c ? c.NOMBRE_COMPONENTE : '-';
+    }
+
+    // Detectar vehículos cuyo próximo mantenimiento MOTOR es múltiplo de 3
+    function getAlertasFiltroSecundario() {
+      return db.Vehiculos.map(v => {
+        const motorCount = db.Registro_Mantenimiento.filter(
+          m => m.ID_VEHICULO === v.ID_VEHICULO && m.TIPO_MANTENIMIENTO === 'MOTOR'
+        ).length;
+        const proximo = motorCount + 1;
+        return {
+          vehiculo: v,
+          actual: motorCount,
+          proximo,
+          requiereFiltro: proximo % 3 === 0
+        };
+      }).filter(item => item.requiereFiltro);
+    }
+
+    /*************************************************************************
+     * UI: NAVEGACIÓN, TOASTS, MODALES
+     *************************************************************************/
+
+    const NAV_ITEMS = [
+      { id: 'indicadores', label: 'Indicadores', subtitle: 'KPIs de mantenimiento de la flota', icon: '<path stroke-linecap="round" d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+      { id: 'dashboard', label: 'Dashboard', subtitle: 'Resumen general operativo de la flota', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>' },
+      { id: 'vehiculos', label: 'Vehículos', subtitle: 'Ficha central, VIN único y KM vigente', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/>' },
+      { id: 'conductores', label: 'Conductores', subtitle: 'Gestión de licencias y asignaciones', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>' },
+      { id: 'kilometraje', label: 'Kilometraje', subtitle: 'Lecturas independientes con validación no retroactiva', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>' },
+      { id: 'mantenimiento', label: 'Mantenimientos', subtitle: 'Servicios, detalles y alerta de filtro secundario', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>' },
+      { id: 'fallas', label: 'Fallas', subtitle: 'Incidencias, tiempos detenidos y reparaciones', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>' },
+      { id: 'planes', label: 'Planes preventivos', subtitle: 'Intervalos preventivos y alertas por km', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>' },
+      { id: 'catalogos', label: 'Sistemas y Componentes', subtitle: 'Catálogo técnico jerárquico para fallas', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>' },
+      { id: 'informes', label: 'Informes', subtitle: 'Estado, historial y exportación a PDF, Word o Excel', icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>' },
+      { id: 'config', label: 'Configuración', subtitle: 'Nombre, logo y datos del taller', icon: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>' }
+    ];
+
+    function renderNav() {
+      const nav = document.getElementById('navMenu');
+      const orden = ['dashboard','indicadores','informes','mantenimiento','fallas','kilometraje','planes','vehiculos','conductores','catalogos','config'];
+      const grupos = { dashboard: 'Resumen', mantenimiento: 'Operación diaria', vehiculos: 'Flota y ajustes' };
+      nav.innerHTML = orden.map(id => NAV_ITEMS.find(x => x.id === id)).map(item => {
+        const active = item.id === currentView;
+        return `${grupos[item.id] ? `<p class="px-3 pt-3 pb-1 text-xs text-slate-500">${grupos[item.id]}</p>` : ''}
+          <button onclick="navigate('${item.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition ${
+            active
+              ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+          }">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">${item.icon}</svg>
+            <span class="truncate">${item.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleSidebar(show) {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('sidebarOverlay');
+      if (show) {
+        sb.classList.remove('-translate-x-full');
+        ov.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        ov.classList.add('hidden');
+      }
+    }
+
+    function navigate(viewId) {
+      currentView = viewId;
+      toggleSidebar(false);
+      renderNav();
+      const item = NAV_ITEMS.find(x => x.id === viewId);
+      document.getElementById('pageTitle').textContent = item ? item.label : 'Dashboard';
+      document.getElementById('pageSubtitle').textContent = item ? item.subtitle : '';
+      renderCurrentView();
+    }
+
+    function renderCurrentView() {
+      const container = document.getElementById('mainContent');
+      applyBranding();
+      switch (currentView) {
+        case 'indicadores': container.innerHTML = renderIndicadores(); break;
+        case 'config': container.innerHTML = renderConfig(); break;
+        case 'dashboard': container.innerHTML = renderDashboard(); break;
+        case 'vehiculos': container.innerHTML = renderVehiculos(); break;
+        case 'conductores': container.innerHTML = renderConductores(); break;
+        case 'kilometraje': container.innerHTML = renderKilometraje(); break;
+        case 'mantenimiento': container.innerHTML = renderMantenimiento(); break;
+        case 'fallas': container.innerHTML = renderFallas(); break;
+        case 'planes': container.innerHTML = renderPlanes(); break;
+        case 'catalogos': container.innerHTML = renderCatalogos(); break;
+        case 'informes': container.innerHTML = renderInformes(); break;
+        default: container.innerHTML = renderDashboard();
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        warning: 'bg-amber-500 text-slate-900',
+        info: 'bg-blue-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-xl px-4 py-3 shadow-xl text-sm font-medium flex items-center justify-between gap-3 fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function openModal(title, bodyHtml, maxWidth = 'max-w-3xl') {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      const panel = document.getElementById('modalPanel');
+      panel.className = `bg-white rounded-2xl shadow-2xl w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden fade-in`;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmBackdrop').classList.remove('hidden');
+    }
+
+    function resolveConfirm(ok) {
+      document.getElementById('confirmBackdrop').classList.add('hidden');
+      if (ok && typeof confirmCallback === 'function') confirmCallback();
+      confirmCallback = null;
+    }
+
+    function statusBadge(status) {
+      const map = {
+        'Activo': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'Completada': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'Inactivo': 'bg-slate-200 text-slate-700 border-slate-300',
+        'En reparación': 'bg-amber-100 text-amber-800 border-amber-200',
+        'En proceso': 'bg-blue-100 text-blue-800 border-blue-200',
+        'Pendiente': 'bg-red-100 text-red-800 border-red-200'
+      };
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${map[status] || 'bg-slate-100 text-slate-700 border-slate-200'}">${escapeHtml(status)}</span>`;
+    }
+
+    /*************************************************************************
+     * RESPALDO JSON (Exportar / Importar / Restaurar)
+     *************************************************************************/
+
+    function exportBackupJSON() {
+      try {
+        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `CF_Control_Flotas_Respaldo_${todayISO()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Respaldo JSON exportado correctamente.', 'success');
+      } catch (e) {
+        showToast('No se pudo exportar el respaldo: ' + e.message, 'error');
+      }
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const requiredKeys = ['Vehiculos', 'Conductores', 'Registro_Kilometraje', 'Registro_Mantenimiento', 'Registro_Fallas'];
+          for (const k of requiredKeys) {
+            if (!Array.isArray(parsed[k])) throw new Error(`Falta la tabla requerida "${k}" en el JSON.`);
+          }
+          db = {
+            ...createSampleData(),
+            ...parsed
+          };
+          saveDB();
+          renderCurrentView();
+          showToast('Respaldo JSON importado correctamente.', 'success');
+        } catch (err) {
+          showToast('Archivo JSON inválido: ' + err.message, 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmRestoreSampleData() {
+      showConfirm(
+        'Restaurar datos de ejemplo',
+        'Esto reemplazará todos los datos actuales en este navegador por la flota de demostración inicial. ¿Deseas continuar?',
+        () => {
+          db = createSampleData();
+          saveDB();
+          renderCurrentView();
+          showToast('Datos de ejemplo restaurados.', 'info');
+        }
+      );
+    }
+
+    /*************************************************************************
+     * VISTA 1: DASHBOARD
+     *************************************************************************/
+
+    function renderDashboard() {
+      const totalVehiculos = db.Vehiculos.length;
+      const activos = db.Vehiculos.filter(v => v.ESTADO === 'Activo').length;
+      const enReparacion = db.Vehiculos.filter(v => v.ESTADO === 'En reparación').length;
+      const fallasPendientes = db.Registro_Fallas.filter(f => f.ESTADO_REPARACION !== 'Completada').length;
+      const alertasFiltro = getAlertasFiltroSecundario();
+
+      return `
+        <div class="space-y-6">
+          <!-- Tarjetas KPI -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Vehículos</p>
+              <div class="mt-2 flex items-end justify-between">
+                <span class="text-3xl font-extrabold text-slate-900">${totalVehiculos}</span>
+                <span class="text-xs font-medium text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">${db.Conductores.length} conductores</span>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Vehículos Activos</p>
+              <div class="mt-2 flex items-end justify-between">
+                <span class="text-3xl font-extrabold text-emerald-600">${activos}</span>
+                <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">Operativos</span>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">En Reparación</p>
+              <div class="mt-2 flex items-end justify-between">
+                <span class="text-3xl font-extrabold text-amber-600">${enReparacion}</span>
+                <span class="text-xs font-medium text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg">En taller</span>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Fallas Abiertas</p>
+              <div class="mt-2 flex items-end justify-between">
+                <span class="text-3xl font-extrabold text-red-600">${fallasPendientes}</span>
+                <span class="text-xs font-medium text-red-700 bg-red-50 px-2.5 py-1 rounded-lg">Pend. / Proceso</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alerta de Filtro de Aire Secundario -->
+          ${alertasFiltro.length ? `
+            <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 shadow-sm">
+              <div class="flex items-start gap-3">
+                <div class="p-2 rounded-xl bg-amber-400/25 text-amber-800 shrink-0">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                </div>
+                <div class="flex-1">
+                  <h3 class="font-bold text-amber-900">Alerta: Próximo cambio de Filtro de Aire Secundario</h3>
+                  <p class="text-xs sm:text-sm text-amber-800 mt-0.5">Regla cada 3 mantenimientos MOTOR (3, 6, 9, 12...). Los siguientes vehículos deben cambiar filtro secundario en su próximo servicio MOTOR:</p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    ${alertasFiltro.map(a => `
+                      <span class="inline-flex items-center gap-2 bg-white border border-amber-300 text-amber-900 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-xs">
+                        <span>${escapeHtml(a.vehiculo.PATENTE)}</span>
+                        <span class="text-amber-600">Próx. MOTOR #${a.proximo}</span>
+                      </span>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-sm text-emerald-800 font-medium">
+              No hay vehículos con alerta pendiente de cambio de filtro de aire secundario para su próximo mantenimiento MOTOR.
+            </div>
+          `}
+
+          <!-- Tabla resumen de vehículos -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-900">Estado Actual de la Flota</h3>
+                <p class="text-xs text-slate-500">KM_ACTUAL y FECHA_ULTIMO_KM actualizados automáticamente desde los eventos</p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="openKilometrajeModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ Registrar KM</button>
+                <button onclick="openMantenimientoModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">+ Mantenimiento</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold">
+                  <tr>
+                    <th class="px-5 py-3">Patente</th>
+                    <th class="px-5 py-3">Tipo / Marca</th>
+                    <th class="px-5 py-3">Conductor</th>
+                    <th class="px-5 py-3 text-right">KM_ACTUAL</th>
+                    <th class="px-5 py-3">FECHA_ULTIMO_KM</th>
+                    <th class="px-5 py-3">Estado</th>
+                    <th class="px-5 py-3 text-center">Mant. MOTOR</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${db.Vehiculos.map(v => {
+                    const motorCount = db.Registro_Mantenimiento.filter(m => m.ID_VEHICULO === v.ID_VEHICULO && m.TIPO_MANTENIMIENTO === 'MOTOR').length;
+                    const nextIsFilter = (motorCount + 1) % 3 === 0;
+                    return `
+                      <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-5 py-3 font-bold text-slate-900">${escapeHtml(v.PATENTE)}</td>
+                        <td class="px-5 py-3">
+                          <div class="font-medium text-slate-800">${escapeHtml(v.TIPO_VEHICULO)}</div>
+                          <div class="text-xs text-slate-500">${escapeHtml(v.MARCA)} ${escapeHtml(v.MODELO)}</div>
+                        </td>
+                        <td class="px-5 py-3 text-slate-700">${escapeHtml(getConductorName(v.CONDUCTOR))}</td>
+                        <td class="px-5 py-3 text-right font-mono font-semibold text-slate-900">${formatNumber(getKmVigente(v.ID_VEHICULO))} km</td>
+                        <td class="px-5 py-3 text-slate-600">${escapeHtml(v.FECHA_ULTIMO_KM || '-')}</td>
+                        <td class="px-5 py-3">${statusBadge(v.ESTADO)}</td>
+                        <td class="px-5 py-3 text-center">
+                          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${nextIsFilter ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-700'}">
+                            #${motorCount} ${nextIsFilter ? '• Próx. filtro!' : ''}
+                          </span>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') || `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No hay vehículos registrados.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * VISTA 2: VEHÍCULOS (CRUD + VIN Único + KM/FECHA Solo Lectura)
+     *************************************************************************/
+
+    function renderVehiculos() {
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-600">Ficha central de unidades. <strong>KM_ACTUAL</strong> y <strong>FECHA_ULTIMO_KM</strong> son de solo lectura y se actualizan desde eventos.</p>
+            <button onclick="openVehiculoModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm">+ Nuevo Vehículo</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold">
+                  <tr>
+                    <th class="px-4 py-3">Patente</th>
+                    <th class="px-4 py-3">Tipo</th>
+                    <th class="px-4 py-3">Marca / Modelo</th>
+                    <th class="px-4 py-3">VIN</th>
+                    <th class="px-4 py-3">Año</th>
+                    <th class="px-4 py-3">Conductor</th>
+                    <th class="px-4 py-3 text-right">KM_ACTUAL</th>
+                    <th class="px-4 py-3">Último KM</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${db.Vehiculos.map(v => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 font-bold text-slate-900">${escapeHtml(v.PATENTE)}</td>
+                      <td class="px-4 py-3">${escapeHtml(v.TIPO_VEHICULO)}</td>
+                      <td class="px-4 py-3">${escapeHtml(v.MARCA)} ${escapeHtml(v.MODELO)}</td>
+                      <td class="px-4 py-3 font-mono text-xs text-slate-600">${escapeHtml(v.VIN)}</td>
+                      <td class="px-4 py-3">${escapeHtml(v.AÑO)}</td>
+                      <td class="px-4 py-3">${escapeHtml(getConductorName(v.CONDUCTOR))}</td>
+                      <td class="px-4 py-3 text-right font-mono font-semibold">${formatNumber(getKmVigente(v.ID_VEHICULO))}</td>
+                      <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(v.FECHA_ULTIMO_KM || '-')}</td>
+                      <td class="px-4 py-3">${statusBadge(v.ESTADO)}</td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                        <button onclick="openVehiculoModal('${v.ID_VEHICULO}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Editar</button>
+                        <button onclick="deleteVehiculo('${v.ID_VEHICULO}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Eliminar</button>
+                      </td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">Sin vehículos registrados.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openVehiculoModal(id = null) {
+      const v = id ? db.Vehiculos.find(x => x.ID_VEHICULO === id) : null;
+      const html = `
+        <form id="vehiculoForm" onsubmit="saveVehiculo(event, '${id || ''}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">PATENTE *</label>
+              <input name="PATENTE" required value="${escapeHtml(v?.PATENTE || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Ej: KWRT-45" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">TIPO_VEHICULO *</label>
+              <select name="TIPO_VEHICULO" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                ${ENUMS.TIPO_VEHICULO.map(t => `<option value="${t}" ${v?.TIPO_VEHICULO === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">MARCA *</label>
+              <input name="MARCA" required value="${escapeHtml(v?.MARCA || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Ej: Volvo" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">MODELO *</label>
+              <input name="MODELO" required value="${escapeHtml(v?.MODELO || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Ej: FH 500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">VIN (Único) *</label>
+              <input name="VIN" required value="${escapeHtml(v?.VIN || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="17 caracteres" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">AÑO *</label>
+              <input name="AÑO" type="number" min="1950" max="2035" required value="${escapeHtml(v?.AÑO || new Date().getFullYear())}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">CONDUCTOR</label>
+              <select name="CONDUCTOR" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="">-- Sin asignar --</option>
+                ${db.Conductores.map(c => `<option value="${c.ID_CONDUCTOR}" ${v?.CONDUCTOR === c.ID_CONDUCTOR ? 'selected' : ''}>${escapeHtml(c.NOMBRE)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ESTADO *</label>
+              <select name="ESTADO" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                ${ENUMS.ESTADO_VEHICULO.map(e => `<option value="${e}" ${(v?.ESTADO || 'Activo') === e ? 'selected' : ''}>${e}</option>`).join('')}
+              </select>
+            </div>
+            <!-- Campos de solo lectura -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">KM_ACTUAL (Solo lectura)</label>
+              <input type="text" readonly disabled value="${formatNumber(v ? getKmVigente(v.ID_VEHICULO) : 0)} km" class="w-full rounded-xl border border-slate-200 bg-slate-100 text-slate-600 px-3 py-2 text-sm font-mono cursor-not-allowed" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">FECHA_ULTIMO_KM (Solo lectura)</label>
+              <input type="text" readonly disabled value="${escapeHtml(v?.FECHA_ULTIMO_KM || 'Sin registros')}" class="w-full rounded-xl border border-slate-200 bg-slate-100 text-slate-600 px-3 py-2 text-sm cursor-not-allowed" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OBSERVACIONES</label>
+            <textarea name="OBSERVACIONES" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">${escapeHtml(v?.OBSERVACIONES || '')}</textarea>
+          </div>
+          <div id="vehiculoError" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl p-3"></div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Guardar Vehículo</button>
+          </div>
+        </form>
+      `;
+      openModal(v ? `Editar Vehículo: ${v.PATENTE}` : 'Nuevo Vehículo', html, 'max-w-2xl');
+    }
+
+    function saveVehiculo(e, id) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const vin = fd.get('VIN').trim().toUpperCase();
+      const errBox = document.getElementById('vehiculoError');
+
+      // Validación de VIN único
+      const dup = db.Vehiculos.find(x => x.VIN.toUpperCase() === vin && x.ID_VEHICULO !== id);
+      if (dup) {
+        errBox.textContent = `Validación fallida: El VIN "${vin}" ya está asignado al vehículo ${dup.PATENTE}.`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (id) {
+        const v = db.Vehiculos.find(x => x.ID_VEHICULO === id);
+        Object.assign(v, {
+          PATENTE: fd.get('PATENTE').trim().toUpperCase(),
+          TIPO_VEHICULO: fd.get('TIPO_VEHICULO'),
+          MARCA: fd.get('MARCA').trim(),
+          MODELO: fd.get('MODELO').trim(),
+          VIN: vin,
+          AÑO: Number(fd.get('AÑO')),
+          CONDUCTOR: fd.get('CONDUCTOR'),
+          ESTADO: fd.get('ESTADO'),
+          OBSERVACIONES: fd.get('OBSERVACIONES').trim()
+        });
+        showToast('Vehículo actualizado correctamente.');
+      } else {
+        db.Vehiculos.push({
+          ID_VEHICULO: uniqueId('VEH'),
+          PATENTE: fd.get('PATENTE').trim().toUpperCase(),
+          TIPO_VEHICULO: fd.get('TIPO_VEHICULO'),
+          MARCA: fd.get('MARCA').trim(),
+          MODELO: fd.get('MODELO').trim(),
+          VIN: vin,
+          AÑO: Number(fd.get('AÑO')),
+          CONDUCTOR: fd.get('CONDUCTOR'),
+          KM_ACTUAL: 0,
+          FECHA_ULTIMO_KM: '',
+          ESTADO: fd.get('ESTADO'),
+          OBSERVACIONES: fd.get('OBSERVACIONES').trim()
+        });
+        showToast('Vehículo creado correctamente.');
+      }
+      saveDB();
+      closeModal();
+      renderCurrentView();
+    }
+
+    function deleteVehiculo(id) {
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === id);
+      if (['Registro_Kilometraje','Registro_Mantenimiento','Registro_Fallas'].some(t => db[t].some(r => r.ID_VEHICULO === id))) return showToast('Tiene historial: márcalo como Inactivo en vez de eliminarlo.', 'error');
+      showConfirm('Eliminar vehículo', `¿Eliminar la unidad ${v?.PATENTE || id}?`, () => {
+        db.Vehiculos = db.Vehiculos.filter(x => x.ID_VEHICULO !== id);
+        saveDB();
+        renderCurrentView();
+        showToast('Vehículo eliminado.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * VISTA 3: CONDUCTORES (CRUD)
+     *************************************************************************/
+
+    function renderConductores() {
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-600">Registro de conductores, RUT, licencias y vencimientos.</p>
+            <button onclick="openConductorModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm">+ Nuevo Conductor</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold">
+                  <tr>
+                    <th class="px-4 py-3">Nombre</th>
+                    <th class="px-4 py-3">RUT</th>
+                    <th class="px-4 py-3">Teléfono</th>
+                    <th class="px-4 py-3">Licencia</th>
+                    <th class="px-4 py-3">Vencimiento</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${db.Conductores.map(c => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(c.NOMBRE)}</td>
+                      <td class="px-4 py-3 font-mono text-xs">${escapeHtml(c.RUT)}</td>
+                      <td class="px-4 py-3">${escapeHtml(c.TELEFONO)}</td>
+                      <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800 text-xs font-bold">${escapeHtml(c.LICENCIA)}</span></td>
+                      <td class="px-4 py-3">${escapeHtml(c.VENCIMIENTO_LICENCIA || '-')}</td>
+                      <td class="px-4 py-3">${statusBadge(c.ESTADO)}</td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                        <button onclick="openConductorModal('${c.ID_CONDUCTOR}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Editar</button>
+                        <button onclick="deleteConductor('${c.ID_CONDUCTOR}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Eliminar</button>
+                      </td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Sin conductores registrados.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openConductorModal(id = null) {
+      const c = id ? db.Conductores.find(x => x.ID_CONDUCTOR === id) : null;
+      const html = `
+        <form onsubmit="saveConductor(event, '${id || ''}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">NOMBRE *</label>
+              <input name="NOMBRE" required value="${escapeHtml(c?.NOMBRE || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">RUT *</label>
+              <input name="RUT" required value="${escapeHtml(c?.RUT || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="12.345.678-9" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">TELEFONO</label>
+              <input name="TELEFONO" value="${escapeHtml(c?.TELEFONO || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="+56 9 ..." />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">LICENCIA *</label>
+              <select name="LICENCIA" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.LICENCIA.map(l => `<option value="${l}" ${c?.LICENCIA === l ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">VENCIMIENTO_LICENCIA</label>
+              <input name="VENCIMIENTO_LICENCIA" type="date" value="${escapeHtml(c?.VENCIMIENTO_LICENCIA || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ESTADO *</label>
+              <select name="ESTADO" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.ESTADO_SIMPLE.map(e => `<option value="${e}" ${(c?.ESTADO || 'Activo') === e ? 'selected' : ''}>${e}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OBSERVACIONES</label>
+            <textarea name="OBSERVACIONES" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${escapeHtml(c?.OBSERVACIONES || '')}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Guardar Conductor</button>
+          </div>
+        </form>
+      `;
+      openModal(c ? 'Editar Conductor' : 'Nuevo Conductor', html, 'max-w-xl');
+    }
+
+    function saveConductor(e, id) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = {
+        NOMBRE: fd.get('NOMBRE').trim(),
+        RUT: fd.get('RUT').trim(),
+        TELEFONO: fd.get('TELEFONO').trim(),
+        LICENCIA: fd.get('LICENCIA'),
+        VENCIMIENTO_LICENCIA: fd.get('VENCIMIENTO_LICENCIA'),
+        ESTADO: fd.get('ESTADO'),
+        OBSERVACIONES: fd.get('OBSERVACIONES').trim()
+      };
+      if (id) {
+        Object.assign(db.Conductores.find(x => x.ID_CONDUCTOR === id), data);
+        showToast('Conductor actualizado.');
+      } else {
+        db.Conductores.push({ ID_CONDUCTOR: uniqueId('COND'), ...data });
+        showToast('Conductor creado.');
+      }
+      saveDB();
+      closeModal();
+      renderCurrentView();
+    }
+
+    function deleteConductor(id) {
+      const c = db.Conductores.find(x => x.ID_CONDUCTOR === id);
+      showConfirm('Eliminar conductor', `¿Eliminar a ${c?.NOMBRE || id}?`, () => {
+        db.Conductores = db.Conductores.filter(x => x.ID_CONDUCTOR !== id);
+        saveDB();
+        renderCurrentView();
+        showToast('Conductor eliminado.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * VISTA 4: REGISTRO_KILOMETRAJE (Validación no retroactiva)
+     *************************************************************************/
+
+    function renderKilometraje() {
+      const rows = [...db.Registro_Kilometraje].sort((a, b) => (b.FECHA_REGISTRO || '').localeCompare(a.FECHA_REGISTRO || ''));
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-600">Lecturas independientes de odómetro. Al guardar, actualiza <strong>KM_ACTUAL</strong> y <strong>FECHA_ULTIMO_KM</strong> del vehículo.</p>
+            <button onclick="openKilometrajeModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm">+ Nueva Lectura KM</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold">
+                  <tr>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3">Vehículo</th>
+                    <th class="px-4 py-3">Conductor</th>
+                    <th class="px-4 py-3 text-right">KM_REGISTRADO</th>
+                    <th class="px-4 py-3">Registrado Por</th>
+                    <th class="px-4 py-3">Observaciones</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rows.map(r => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(r.FECHA_REGISTRO)}</td>
+                      <td class="px-4 py-3 font-semibold">${escapeHtml(getVehiculoLabel(r.ID_VEHICULO))}</td>
+                      <td class="px-4 py-3">${escapeHtml(getConductorName(r.CONDUCTOR))}</td>
+                      <td class="px-4 py-3 text-right font-mono font-bold text-blue-700">${formatNumber(r.KM_REGISTRADO)} km</td>
+                      <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(r.REGISTRADO_POR || '-')}</td>
+                      <td class="px-4 py-3 text-xs text-slate-600 max-w-xs truncate">${escapeHtml(r.OBSERVACIONES || '-')}</td>
+                      <td class="px-4 py-3 text-right">
+                        <button onclick="deleteKilometraje('${r.ID_KM}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Eliminar</button>
+                      </td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Sin lecturas registradas.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openKilometrajeModal() {
+      const firstVeh = db.Vehiculos[0]?.ID_VEHICULO || '';
+      const html = `
+        <form onsubmit="saveKilometraje(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ID_VEHICULO *</label>
+              <select id="kmVehSelect" name="ID_VEHICULO" required onchange="onKmVehChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${db.Vehiculos.map(v => `<option value="${v.ID_VEHICULO}">${escapeHtml(v.PATENTE)} - ${escapeHtml(v.MARCA)} ${escapeHtml(v.MODELO)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">CONDUCTOR</label>
+              <select id="kmConductorSelect" name="CONDUCTOR" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="">-- Sin asignar --</option>
+                ${db.Conductores.map(c => `<option value="${c.ID_CONDUCTOR}">${escapeHtml(c.NOMBRE)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">KM_REGISTRADO * <span id="kmVigenteBadge" class="text-blue-600 font-mono"></span></label>
+              <input name="KM_REGISTRADO" type="number" required min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">FECHA_REGISTRO *</label>
+              <input name="FECHA_REGISTRO" type="date" required value="${todayISO()}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">REGISTRADO_POR (Email)</label>
+              <input name="REGISTRADO_POR" type="email" value="operaciones@cf-flota.cl" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OBSERVACIONES</label>
+            <textarea name="OBSERVACIONES" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+          </div>
+          <div id="kmError" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl p-3"></div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Guardar Lectura</button>
+          </div>
+        </form>
+      `;
+      openModal('Registrar Lectura de Kilometraje', html, 'max-w-xl');
+      if (firstVeh) onKmVehChange();
+    }
+
+    function onKmVehChange() {
+      const id = document.getElementById('kmVehSelect')?.value;
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === id);
+      const kmVig = getKmVigente(id);
+      const badge = document.getElementById('kmVigenteBadge');
+      if (badge) badge.textContent = `(Mínimo >= ${formatNumber(kmVig)} km)`;
+      const condSel = document.getElementById('kmConductorSelect');
+      if (condSel && v?.CONDUCTOR) condSel.value = v.CONDUCTOR;
+    }
+
+    function saveKilometraje(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const idVeh = fd.get('ID_VEHICULO');
+      const km = Number(fd.get('KM_REGISTRADO'));
+      const kmVig = getKmVigente(idVeh);
+      const errBox = document.getElementById('kmError');
+
+      if (km < kmVig) {
+        errBox.textContent = `Regla "No retroceder": El kilometraje ingresado (${formatNumber(km)} km) no puede ser menor al KM_VIGENTE (${formatNumber(kmVig)} km).`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      db.Registro_Kilometraje.push({
+        ID_KM: uniqueId('KM'),
+        ID_VEHICULO: idVeh,
+        CONDUCTOR: fd.get('CONDUCTOR'),
+        KM_REGISTRADO: km,
+        FECHA_REGISTRO: fd.get('FECHA_REGISTRO'),
+        REGISTRADO_POR: fd.get('REGISTRADO_POR').trim(),
+        OBSERVACIONES: fd.get('OBSERVACIONES').trim()
+      });
+      actualizarKmDesdeEvento(idVeh);
+      closeModal();
+      renderCurrentView();
+      showToast(`Lectura guardada y KM_ACTUAL actualizado a ${formatNumber(km)} km.`);
+    }
+
+    function deleteKilometraje(id) {
+      showConfirm('Eliminar lectura', '¿Eliminar este registro de kilometraje?', () => {
+        db.Registro_Kilometraje = db.Registro_Kilometraje.filter(x => x.ID_KM !== id);
+        saveDB();
+        renderCurrentView();
+        showToast('Lectura eliminada.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * VISTA 5: REGISTRO_MANTENIMIENTO + DETALLE_MANTENIMIENTO + FILTRO SECUNDARIO
+     *************************************************************************/
+
+    let tempDetallesMnt = [];
+
+    function renderMantenimiento() {
+      const rows = [...db.Registro_Mantenimiento].sort((a, b) => (b.FECHA_MANTENIMIENTO || '').localeCompare(a.FECHA_MANTENIMIENTO || ''));
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-600">Control de servicios preventivos/correctivos, <strong>Detalle_Mantenimiento</strong> y regla obligatoria de filtro de aire secundario cada 3 mantenimientos MOTOR.</p>
+            <button onclick="openMantenimientoModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm">+ Nuevo Mantenimiento</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold">
+                  <tr>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3">Vehículo</th>
+                    <th class="px-4 py-3 text-right">KM</th>
+                    <th class="px-4 py-3">Tipo</th>
+                    <th class="px-4 py-3 text-center">N° MOTOR / Filtro Sec.</th>
+                    <th class="px-4 py-3">Próx. KM</th>
+                    <th class="px-4 py-3">Detalles</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rows.map(m => {
+                    const detalles = db.Detalle_Mantenimiento.filter(d => d.ID_MANTENIMIENTO === m.ID_MANTENIMIENTO);
+                    const isMotor = m.TIPO_MANTENIMIENTO === 'MOTOR';
+                    const isMult3 = isMotor && m.NUM_MANTENIMIENTO_MOTOR > 0 && m.NUM_MANTENIMIENTO_MOTOR % 3 === 0;
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(m.FECHA_MANTENIMIENTO)}</td>
+                        <td class="px-4 py-3 font-semibold">${escapeHtml(getVehiculoLabel(m.ID_VEHICULO))}</td>
+                        <td class="px-4 py-3 text-right font-mono font-semibold">${formatNumber(m.KM_MANTENIMIENTO)}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-xs font-bold">${escapeHtml(m.TIPO_MANTENIMIENTO)}</span></td>
+                        <td class="px-4 py-3 text-center">
+                          ${isMotor ? `
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${isMult3 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-blue-50 text-blue-800'}">
+                              #${m.NUM_MANTENIMIENTO_MOTOR} ${isMult3 ? (m.FILTRO_SECUNDARIO_CAMBIADO ? '✓ Filtro OK' : '⚠ Filtro req.') : ''}
+                            </span>
+                          ` : '<span class="text-slate-400 text-xs">N/A</span>'}
+                        </td>
+                        <td class="px-4 py-3 font-mono text-xs">${m.PROXIMO_KM ? formatNumber(m.PROXIMO_KM) : '-'}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${detalles.length} ítem(s)</td>
+                        <td class="px-4 py-3 text-right">
+                          <button onclick="deleteMantenimiento('${m.ID_MANTENIMIENTO}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Eliminar</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') || `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Sin mantenimientos registrados.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openMantenimientoModal() {
+      tempDetallesMnt = [];
+      const html = `
+        <form id="mntForm" onsubmit="saveMantenimiento(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ID_VEHICULO *</label>
+              <select id="mntVehSelect" name="ID_VEHICULO" required onchange="updateMntLogic()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${db.Vehiculos.map(v => `<option value="${v.ID_VEHICULO}">${escapeHtml(v.PATENTE)} - ${escapeHtml(v.MARCA)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">FECHA_MANTENIMIENTO *</label>
+              <input id="mntFechaInput" name="FECHA_MANTENIMIENTO" type="date" required value="${todayISO()}" onchange="updateMntLogic()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">KM_MANTENIMIENTO * <span id="mntKmVigente" class="text-blue-600 font-mono"></span></label>
+              <input id="mntKmInput" name="KM_MANTENIMIENTO" type="number" required min="0" oninput="updateProximoKm()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">TIPO_MANTENIMIENTO *</label>
+              <select id="mntTipoSelect" name="TIPO_MANTENIMIENTO" required onchange="updateMntLogic()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.TIPO_MANTENIMIENTO.map(t => `<option value="${t}">${t}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ID_PLAN (Opcional)</label>
+              <select id="mntPlanSelect" name="ID_PLAN" onchange="onMntPlanChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="">-- Ninguno --</option>
+                ${db.Planes_Mantenimiento.map(p => `<option value="${p.ID_PLAN}">${escapeHtml(p.NOMBRE_PLAN)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">INTERVALO_KM</label>
+              <input id="mntIntervaloInput" name="INTERVALO_KM" type="number" value="20000" oninput="updateProximoKm()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">PROXIMO_KM</label>
+              <input id="mntProximoInput" name="PROXIMO_KM" type="number" readonly class="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-mono text-slate-700" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">RESPONSABLE *</label>
+              <input name="RESPONSABLE" required value="Taller Central" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <!-- Aviso dinámico Filtro de Aire Secundario -->
+          <div id="filtroSecundarioBox" class="hidden rounded-xl border p-4"></div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OBSERVACIONES</label>
+            <textarea name="OBSERVACIONES" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+          </div>
+
+          <!-- Sub-tabla dinámica Detalle_Mantenimiento -->
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+              <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Detalle_Mantenimiento (Repuestos / Insumos)</h4>
+              <button type="button" onclick="addTempDetalle()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">+ Agregar Ítem</button>
+            </div>
+            <div id="tempDetallesList" class="p-3 space-y-3 bg-slate-50/40"></div>
+          </div>
+
+          <div id="mntError" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl p-3"></div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Guardar Mantenimiento</button>
+          </div>
+        </form>
+      `;
+      openModal('Nuevo Registro_Mantenimiento', html, 'max-w-4xl');
+      updateMntLogic();
+      renderTempDetalles();
+    }
+
+    function onMntPlanChange() {
+      const idPlan = document.getElementById('mntPlanSelect')?.value;
+      const plan = db.Planes_Mantenimiento.find(p => p.ID_PLAN === idPlan);
+      if (plan) {
+        document.getElementById('mntIntervaloInput').value = plan.INTERVALO_KM;
+        if (plan.TIPO_MANTENIMIENTO) {
+          document.getElementById('mntTipoSelect').value = plan.TIPO_MANTENIMIENTO;
+          updateMntLogic();
+        }
+        updateProximoKm();
+      }
+    }
+
+    function updateProximoKm() {
+      const km = Number(document.getElementById('mntKmInput')?.value || 0);
+      const intv = Number(document.getElementById('mntIntervaloInput')?.value || 0);
+      const prox = document.getElementById('mntProximoInput');
+      if (prox) prox.value = km && intv ? km + intv : '';
+    }
+
+    function updateMntLogic() {
+      const idVeh = document.getElementById('mntVehSelect')?.value;
+      const fecha = document.getElementById('mntFechaInput')?.value || todayISO();
+      const tipo = document.getElementById('mntTipoSelect')?.value;
+      const kmVig = getKmVigente(idVeh);
+      const kmBadge = document.getElementById('mntKmVigente');
+      if (kmBadge) kmBadge.textContent = `(>= ${formatNumber(kmVig)})`;
+
+      const box = document.getElementById('filtroSecundarioBox');
+      if (!box) return;
+      if (tipo === 'MOTOR') {
+        const num = calcularNumMantenimientoMotor(idVeh, fecha);
+        const mult3 = num % 3 === 0;
+        box.classList.remove('hidden');
+        if (mult3) {
+          box.className = 'rounded-xl border-2 border-amber-400 bg-amber-50 p-4 space-y-2';
+          box.innerHTML = `
+            <div class="font-extrabold text-amber-900 text-sm">⚠️ CAMBIAR FILTRO DE AIRE SECUNDARIO (Mantenimiento MOTOR #${num})</div>
+            <p class="text-xs text-amber-800">Este vehículo cumple un múltiplo de 3 en mantenimientos MOTOR. Es obligatorio confirmar el cambio antes de guardar.</p>
+            <label class="inline-flex items-center gap-2 pt-1 cursor-pointer">
+              <input id="filtroSecCheckbox" type="checkbox" name="FILTRO_SECUNDARIO_CAMBIADO" class="w-4 h-4 rounded border-amber-500 text-amber-600 focus:ring-amber-500" />
+              <span class="text-sm font-bold text-amber-950">FILTRO_SECUNDARIO_CAMBIADO (Confirmar manualmente)</span>
+            </label>
+          `;
+        } else {
+          box.className = 'rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 font-medium';
+          box.innerHTML = `Mantenimiento MOTOR <strong>#${num}</strong> para este vehículo. <strong>NO CORRESPONDE CAMBIAR FILTRO SECUNDARIO</strong> (corresponde en #3, #6, #9, ...).`;
+        }
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function addTempDetalle() {
+      tempDetallesMnt.push({
+        CATEGORIA: 'motor',
+        COMPONENTE: 'aceite motor',
+        MARCA_MODELO_REFERENCIA: '',
+        CALIDAD: 'Alta',
+        DESCRIPCION_ACEITE: '',
+        CANTIDAD: 1,
+        UNIDAD: 'Litros',
+        CAMBIO_REALIZADO: true,
+        OBSERVACIONES: ''
+      });
+      renderTempDetalles();
+    }
+
+    function removeTempDetalle(idx) {
+      tempDetallesMnt.splice(idx, 1);
+      renderTempDetalles();
+    }
+
+    function updateTempDetalle(idx, field, value) {
+      tempDetallesMnt[idx][field] = value;
+    }
+
+    function renderTempDetalles() {
+      const container = document.getElementById('tempDetallesList');
+      if (!container) return;
+      if (!tempDetallesMnt.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">No hay ítems agregados. Haz clic en "+ Agregar Ítem" para registrar insumos o repuestos.</p>`;
+        return;
+      }
+      container.innerHTML = tempDetallesMnt.map((d, idx) => `
+        <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2 relative">
+          <button type="button" onclick="removeTempDetalle(${idx})" class="absolute top-2 right-2 text-red-600 hover:bg-red-50 rounded-lg px-2 py-0.5 text-xs font-bold">Quitar</button>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 pr-14">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500">Categoría</label>
+              <select onchange="updateTempDetalle(${idx}, 'CATEGORIA', this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white">
+                ${ENUMS.CATEGORIA_DETALLE.map(c => `<option value="${c}" ${d.CATEGORIA === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500">Componente (editable)</label>
+              <input list="compDetalleList" value="${escapeHtml(d.COMPONENTE)}" onchange="updateTempDetalle(${idx}, 'COMPONENTE', this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500">Marca/Ref.</label>
+              <input value="${escapeHtml(d.MARCA_MODELO_REFERENCIA)}" onchange="updateTempDetalle(${idx}, 'MARCA_MODELO_REFERENCIA', this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500">Calidad</label>
+              <select onchange="updateTempDetalle(${idx}, 'CALIDAD', this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white">
+                ${ENUMS.CALIDAD.map(c => `<option value="${c}" ${d.CALIDAD === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500">Desc. Aceite</label>
+              <input value="${escapeHtml(d.DESCRIPCION_ACEITE)}" onchange="updateTempDetalle(${idx}, 'DESCRIPCION_ACEITE', this.value)" placeholder="Ej: 15W-40" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500">Cantidad</label>
+              <input type="number" step="0.1" value="${d.CANTIDAD}" onchange="updateTempDetalle(${idx}, 'CANTIDAD', Number(this.value))" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500">Unidad</label>
+              <select onchange="updateTempDetalle(${idx}, 'UNIDAD', this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs bg-white">
+                ${ENUMS.UNIDAD.map(u => `<option value="${u}" ${d.UNIDAD === u ? 'selected' : ''}>${u}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex items-end pb-1">
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                <input type="checkbox" ${d.CAMBIO_REALIZADO ? 'checked' : ''} onchange="updateTempDetalle(${idx}, 'CAMBIO_REALIZADO', this.checked)" class="rounded" />
+                Cambio realizado
+              </label>
+            </div>
+          </div>
+        </div>
+      `).join('') + `<datalist id="compDetalleList">${ENUMS.COMPONENTE_DETALLE.map(x => `<option value="${x}">`).join('')}</datalist>`;
+    }
+
+    function saveMantenimiento(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const idVeh = fd.get('ID_VEHICULO');
+      const fecha = fd.get('FECHA_MANTENIMIENTO');
+      const km = Number(fd.get('KM_MANTENIMIENTO'));
+      const tipo = fd.get('TIPO_MANTENIMIENTO');
+      const kmVig = getKmVigente(idVeh);
+      const errBox = document.getElementById('mntError');
+
+      if (km < kmVig) {
+        errBox.textContent = `Regla "No retroceder": KM_MANTENIMIENTO (${formatNumber(km)}) debe ser >= KM_VIGENTE (${formatNumber(kmVig)}).`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const numMotor = tipo === 'MOTOR' ? calcularNumMantenimientoMotor(idVeh, fecha) : 0;
+      const filtroCambiado = Boolean(document.getElementById('filtroSecCheckbox')?.checked);
+
+      // Validación obligatoria filtro secundario cada 3 mantenimientos MOTOR
+      if (tipo === 'MOTOR' && numMotor % 3 === 0 && !filtroCambiado) {
+        errBox.textContent = `Obligatorio: Este es el mantenimiento MOTOR #${numMotor} (múltiplo de 3). Debes marcar "FILTRO_SECUNDARIO_CAMBIADO" antes de guardar.`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const newId = uniqueId('MNT');
+      db.Registro_Mantenimiento.push({
+        ID_MANTENIMIENTO: newId,
+        ID_VEHICULO: idVeh,
+        FECHA_MANTENIMIENTO: fecha,
+        KM_MANTENIMIENTO: km,
+        TIPO_MANTENIMIENTO: tipo,
+        ID_PLAN: fd.get('ID_PLAN'),
+        INTERVALO_KM: Number(fd.get('INTERVALO_KM') || 0),
+        PROXIMO_KM: Number(fd.get('PROXIMO_KM') || 0),
+        RESPONSABLE: fd.get('RESPONSABLE').trim(),
+        OBSERVACIONES: fd.get('OBSERVACIONES').trim(),
+        NUM_MANTENIMIENTO_MOTOR: numMotor,
+        FILTRO_SECUNDARIO_CAMBIADO: filtroCambiado
+      });
+
+      tempDetallesMnt.forEach(d => {
+        db.Detalle_Mantenimiento.push({
+          ID_DETALLE: uniqueId('DET'),
+          ID_MANTENIMIENTO: newId,
+          ...d
+        });
+      });
+
+      if (tipo === 'MOTOR') recalcularMotoresVehiculo(idVeh);
+      actualizarKmDesdeEvento(idVeh);
+      closeModal();
+      renderCurrentView();
+      showToast('Mantenimiento guardado y ficha del vehículo actualizada.');
+    }
+
+    function deleteMantenimiento(id) {
+      const m = db.Registro_Mantenimiento.find(x => x.ID_MANTENIMIENTO === id);
+      showConfirm('Eliminar mantenimiento', '¿Eliminar este registro y sus detalles asociados?', () => {
+        db.Registro_Mantenimiento = db.Registro_Mantenimiento.filter(x => x.ID_MANTENIMIENTO !== id);
+        db.Detalle_Mantenimiento = db.Detalle_Mantenimiento.filter(d => d.ID_MANTENIMIENTO !== id);
+        if (m) recalcularMotoresVehiculo(m.ID_VEHICULO);
+        saveDB();
+        renderCurrentView();
+        showToast('Mantenimiento eliminado.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * VISTA 6: REGISTRO_FALLAS (Filtro dinámico Sistema -> Componente + Horas)
+     *************************************************************************/
+
+    function renderFallas() {
+      const rows = [...db.Registro_Fallas].sort((a, b) => (b.FECHA_REGISTRO || '').localeCompare(a.FECHA_REGISTRO || ''));
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-600">Control de incidencias con <strong>HORAS_DETENIDO</strong> calculado automáticamente y actualización de kilometraje.</p>
+            <button onclick="openFallaModal()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold shadow-sm">+ Reportar Falla</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold">
+                  <tr>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3">Vehículo</th>
+                    <th class="px-4 py-3">Sistema / Componente</th>
+                    <th class="px-4 py-3 text-right">KM_FALLA</th>
+                    <th class="px-4 py-3 text-right">HORAS_DETENIDO</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rows.map(f => {
+                    const hrs = calcularHorasDetenido(f.FECHA_INICIO_REPARACION, f.FECHA_TERMINO_REPARACION);
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(f.FECHA_REGISTRO)}</td>
+                        <td class="px-4 py-3 font-semibold">${escapeHtml(getVehiculoLabel(f.ID_VEHICULO))}</td>
+                        <td class="px-4 py-3">
+                          <div class="font-medium">${escapeHtml(getSistemaName(f.ID_SISTEMA))}</div>
+                          <div class="text-xs text-slate-500">${escapeHtml(getComponenteName(f.ID_COMPONENTE))}</div>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono font-semibold">${formatNumber(f.KM_FALLA)}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-amber-700">${hrs} h</td>
+                        <td class="px-4 py-3">${statusBadge(f.ESTADO_REPARACION)}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                          <button onclick="openFallaModal('${f.ID_FALLA}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Editar</button>
+                          <button onclick="deleteFalla('${f.ID_FALLA}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Eliminar</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Sin fallas registradas.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openFallaModal(id = null) {
+      const f = id ? db.Registro_Fallas.find(x => x.ID_FALLA === id) : null;
+      const html = `
+        <form onsubmit="saveFalla(event, '${id || ''}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">FECHA_REGISTRO *</label>
+              <input name="FECHA_REGISTRO" type="date" required value="${escapeHtml(f?.FECHA_REGISTRO || todayISO())}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ID_VEHICULO *</label>
+              <select id="fallaVehSelect" name="ID_VEHICULO" required onchange="onFallaVehChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${db.Vehiculos.map(v => `<option value="${v.ID_VEHICULO}" ${f?.ID_VEHICULO === v.ID_VEHICULO ? 'selected' : ''}>${escapeHtml(v.PATENTE)} - ${escapeHtml(v.MARCA)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">CONDUCTOR (Editable)</label>
+              <select id="fallaConductorSelect" name="CONDUCTOR" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="">-- Sin asignar --</option>
+                ${db.Conductores.map(c => `<option value="${c.ID_CONDUCTOR}" ${f?.CONDUCTOR === c.ID_CONDUCTOR ? 'selected' : ''}>${escapeHtml(c.NOMBRE)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">KM_FALLA * <span id="fallaKmVigente" class="text-blue-600 font-mono"></span></label>
+              <input name="KM_FALLA" type="number" required min="0" value="${escapeHtml(f?.KM_FALLA ?? '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ID_SISTEMA *</label>
+              <select id="fallaSistemaSelect" name="ID_SISTEMA" required onchange="onFallaSistemaChange('${escapeHtml(f?.ID_COMPONENTE || '')}')" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${db.Sistemas.map(s => `<option value="${s.ID_SISTEMA}" ${f?.ID_SISTEMA === s.ID_SISTEMA ? 'selected' : ''}>${escapeHtml(s.NOMBRE_SISTEMA)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ID_COMPONENTE (filtrado por sistema)</label>
+              <select id="fallaCompSelect" name="ID_COMPONENTE" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">FECHA_INICIO_REPARACION</label>
+              <input id="fallaInicioInput" name="FECHA_INICIO_REPARACION" type="datetime-local" value="${escapeHtml(f?.FECHA_INICIO_REPARACION || nowDateTimeLocal())}" oninput="updateHorasPreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">FECHA_TERMINO_REPARACION</label>
+              <input id="fallaTerminoInput" name="FECHA_TERMINO_REPARACION" type="datetime-local" value="${escapeHtml(f?.FECHA_TERMINO_REPARACION || '')}" oninput="updateHorasPreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ESTADO_REPARACION *</label>
+              <select name="ESTADO_REPARACION" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.ESTADO_REPARACION.map(e => `<option value="${e}" ${(f?.ESTADO_REPARACION || 'Pendiente') === e ? 'selected' : ''}>${e}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">HORAS_DETENIDO (Calculado)</label>
+              <input id="fallaHorasPreview" type="text" readonly disabled class="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-mono font-bold text-amber-700" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">RESPONSABLE</label>
+              <input name="RESPONSABLE" value="${escapeHtml(f?.RESPONSABLE || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">DESCRIPCION_FALLA *</label>
+            <textarea name="DESCRIPCION_FALLA" required rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${escapeHtml(f?.DESCRIPCION_FALLA || '')}</textarea>
+          </div>
+          <div id="fallaError" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl p-3"></div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Guardar Falla</button>
+          </div>
+        </form>
+      `;
+      openModal(f ? 'Editar Falla' : 'Reportar Nueva Falla', html, 'max-w-2xl');
+      onFallaVehChange(Boolean(f));
+      onFallaSistemaChange(f?.ID_COMPONENTE || '');
+      updateHorasPreview();
+    }
+
+    function onFallaVehChange(keepConductor = false) {
+      const id = document.getElementById('fallaVehSelect')?.value;
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === id);
+      const kmVig = getKmVigente(id);
+      const badge = document.getElementById('fallaKmVigente');
+      if (badge) badge.textContent = `(>= ${formatNumber(kmVig)})`;
+      if (!keepConductor && v?.CONDUCTOR) {
+        const condSel = document.getElementById('fallaConductorSelect');
+        if (condSel) condSel.value = v.CONDUCTOR;
+      }
+    }
+
+    function onFallaSistemaChange(selectedComp = '') {
+      const idSis = document.getElementById('fallaSistemaSelect')?.value;
+      const compSel = document.getElementById('fallaCompSelect');
+      if (!compSel) return;
+      const filtered = db.Componentes.filter(c => c.ID_SISTEMA === idSis);
+      compSel.innerHTML = filtered.length
+        ? filtered.map(c => `<option value="${c.ID_COMPONENTE}" ${selectedComp === c.ID_COMPONENTE ? 'selected' : ''}>${escapeHtml(c.NOMBRE_COMPONENTE)}</option>`).join('')
+        : `<option value="">-- Sin componentes en este sistema --</option>`;
+    }
+
+    function updateHorasPreview() {
+      const ini = document.getElementById('fallaInicioInput')?.value;
+      const ter = document.getElementById('fallaTerminoInput')?.value;
+      const el = document.getElementById('fallaHorasPreview');
+      if (el) el.value = `${calcularHorasDetenido(ini, ter)} horas`;
+    }
+
+    function saveFalla(e, id) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const idVeh = fd.get('ID_VEHICULO');
+      const km = Number(fd.get('KM_FALLA'));
+      const kmVig = getKmVigente(idVeh);
+      const errBox = document.getElementById('fallaError');
+
+      if (!id && km < kmVig) {
+        errBox.textContent = `Regla "No retroceder": KM_FALLA (${formatNumber(km)}) no puede ser menor a KM_VIGENTE (${formatNumber(kmVig)}).`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (fd.get('ESTADO_REPARACION') === 'Completada' && !fd.get('FECHA_TERMINO_REPARACION')) {
+        errBox.textContent = 'Indica la fecha de término para cerrar la falla.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const data = {
+        FECHA_REGISTRO: fd.get('FECHA_REGISTRO'),
+        ID_VEHICULO: idVeh,
+        CONDUCTOR: fd.get('CONDUCTOR'),
+        ID_SISTEMA: fd.get('ID_SISTEMA'),
+        ID_COMPONENTE: fd.get('ID_COMPONENTE'),
+        KM_FALLA: km,
+        DESCRIPCION_FALLA: fd.get('DESCRIPCION_FALLA').trim(),
+        FECHA_INICIO_REPARACION: fd.get('FECHA_INICIO_REPARACION'),
+        FECHA_TERMINO_REPARACION: fd.get('FECHA_TERMINO_REPARACION'),
+        ESTADO_REPARACION: fd.get('ESTADO_REPARACION'),
+        RESPONSABLE: fd.get('RESPONSABLE').trim()
+      };
+
+      if (id) {
+        Object.assign(db.Registro_Fallas.find(x => x.ID_FALLA === id), data);
+        showToast('Falla actualizada.');
+      } else {
+        db.Registro_Fallas.push({ ID_FALLA: uniqueId('FAL'), ...data });
+        showToast('Falla registrada y KM_ACTUAL actualizado.');
+      }
+      actualizarKmDesdeEvento(idVeh);
+      closeModal();
+      renderCurrentView();
+    }
+
+    function deleteFalla(id) {
+      showConfirm('Eliminar falla', '¿Eliminar este registro de falla?', () => {
+        db.Registro_Fallas = db.Registro_Fallas.filter(x => x.ID_FALLA !== id);
+        saveDB();
+        renderCurrentView();
+        showToast('Falla eliminada.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * VISTA 7: PLANES_MANTENIMIENTO (CRUD)
+     *************************************************************************/
+
+    function renderPlanes() {
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-slate-600">Planes preventivos reutilizables para programar mantenimientos.</p>
+            <button onclick="openPlanModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm">+ Nuevo Plan</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${db.Planes_Mantenimiento.map(p => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <h4 class="font-bold text-slate-900">${escapeHtml(p.NOMBRE_PLAN)}</h4>
+                    ${statusBadge(p.ESTADO)}
+                  </div>
+                  <div class="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
+                    <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800">${escapeHtml(p.TIPO_MANTENIMIENTO)}</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(p.TIPO_VEHICULO)}</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(p.MODO_CONTROL)}</span>
+                  </div>
+                  <p class="mt-3 text-xs text-slate-600">Intervalo: <strong>${formatNumber(p.INTERVALO_KM)} km</strong> • Alerta previa: <strong>${formatNumber(p.ALERTA_KM)} km</strong></p>
+                  <p class="mt-1 text-xs text-slate-500">${escapeHtml(p.OBSERVACIONES || '')}</p>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button onclick="openPlanModal('${p.ID_PLAN}')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Editar</button>
+                  <button onclick="deletePlan('${p.ID_PLAN}')" class="px-3 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Eliminar</button>
+                </div>
+              </div>
+            `).join('') || `<p class="text-sm text-slate-400">Sin planes registrados.</p>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function openPlanModal(id = null) {
+      const p = id ? db.Planes_Mantenimiento.find(x => x.ID_PLAN === id) : null;
+      const html = `
+        <form onsubmit="savePlan(event, '${id || ''}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">NOMBRE_PLAN *</label>
+              <input name="NOMBRE_PLAN" required value="${escapeHtml(p?.NOMBRE_PLAN || '')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">TIPO_VEHICULO</label>
+              <select name="TIPO_VEHICULO" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.TIPO_VEHICULO.map(t => `<option value="${t}" ${p?.TIPO_VEHICULO === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">TIPO_MANTENIMIENTO</label>
+              <select name="TIPO_MANTENIMIENTO" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.TIPO_MANTENIMIENTO.map(t => `<option value="${t}" ${p?.TIPO_MANTENIMIENTO === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">MODO_CONTROL</label>
+              <select name="MODO_CONTROL" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.MODO_CONTROL.map(m => `<option value="${m}" ${p?.MODO_CONTROL === m ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">INTERVALO_KM</label>
+              <select name="INTERVALO_KM" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.INTERVALO_KM.map(i => `<option value="${i}" ${Number(p?.INTERVALO_KM || 20000) === i ? 'selected' : ''}>${formatNumber(i)} km</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ALERTA_KM</label>
+              <input name="ALERTA_KM" type="number" value="${escapeHtml(p?.ALERTA_KM ?? 2000)}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ESTADO</label>
+              <select name="ESTADO" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                ${ENUMS.ESTADO_SIMPLE.map(e => `<option value="${e}" ${(p?.ESTADO || 'Activo') === e ? 'selected' : ''}>${e}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">OBSERVACIONES</label>
+            <textarea name="OBSERVACIONES" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${escapeHtml(p?.OBSERVACIONES || '')}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Guardar Plan</button>
+          </div>
+        </form>
+      `;
+      openModal(p ? 'Editar Plan' : 'Nuevo Plan de Mantenimiento', html, 'max-w-xl');
+    }
+
+    function savePlan(e, id) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = {
+        NOMBRE_PLAN: fd.get('NOMBRE_PLAN').trim(),
+        TIPO_VEHICULO: fd.get('TIPO_VEHICULO'),
+        TIPO_MANTENIMIENTO: fd.get('TIPO_MANTENIMIENTO'),
+        MODO_CONTROL: fd.get('MODO_CONTROL'),
+        INTERVALO_KM: Number(fd.get('INTERVALO_KM')),
+        ALERTA_KM: Number(fd.get('ALERTA_KM')),
+        ESTADO: fd.get('ESTADO'),
+        OBSERVACIONES: fd.get('OBSERVACIONES').trim()
+      };
+      if (id) {
+        Object.assign(db.Planes_Mantenimiento.find(x => x.ID_PLAN === id), data);
+        showToast('Plan actualizado.');
+      } else {
+        db.Planes_Mantenimiento.push({ ID_PLAN: uniqueId('PLAN'), ...data });
+        showToast('Plan creado.');
+      }
+      saveDB();
+      closeModal();
+      renderCurrentView();
+    }
+
+    function deletePlan(id) {
+      showConfirm('Eliminar plan', '¿Eliminar este plan de mantenimiento?', () => {
+        db.Planes_Mantenimiento = db.Planes_Mantenimiento.filter(x => x.ID_PLAN !== id);
+        saveDB();
+        renderCurrentView();
+        showToast('Plan eliminado.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * VISTA 9: INFORMES POR VEHÍCULO (PDF / WORD .doc / EXCEL .xls)
+     *************************************************************************/
+
+    let selectedReportVehiculoId = '';
+    let reportSearchQuery = '';
+
+    function getVehicleReportData(idVehiculo) {
+      const v = db.Vehiculos.find(x => x.ID_VEHICULO === idVehiculo);
+      if (!v) return null;
+
+      const kmVigente = getKmVigente(v.ID_VEHICULO);
+      const lecturas = [...db.Registro_Kilometraje]
+        .filter(r => r.ID_VEHICULO === v.ID_VEHICULO)
+        .sort((a, b) => (b.FECHA_REGISTRO || '').localeCompare(a.FECHA_REGISTRO || ''));
+
+      const mantenimientos = [...db.Registro_Mantenimiento]
+        .filter(m => m.ID_VEHICULO === v.ID_VEHICULO)
+        .sort((a, b) => (b.FECHA_MANTENIMIENTO || '').localeCompare(a.FECHA_MANTENIMIENTO || ''))
+        .map(m => ({
+          ...m,
+          detalles: db.Detalle_Mantenimiento.filter(d => d.ID_MANTENIMIENTO === m.ID_MANTENIMIENTO)
+        }));
+
+      const fallas = [...db.Registro_Fallas]
+        .filter(f => f.ID_VEHICULO === v.ID_VEHICULO)
+        .sort((a, b) => (b.FECHA_REGISTRO || '').localeCompare(a.FECHA_REGISTRO || ''))
+        .map(f => ({
+          ...f,
+          horasDetenido: calcularHorasDetenido(f.FECHA_INICIO_REPARACION, f.FECHA_TERMINO_REPARACION)
+        }));
+
+      const motorCount = mantenimientos.filter(m => m.TIPO_MANTENIMIENTO === 'MOTOR').length;
+      const proximoMotor = motorCount + 1;
+      const requiereFiltroProximo = proximoMotor % 3 === 0;
+      const totalHorasDetenido = Math.round(fallas.reduce((acc, f) => acc + f.horasDetenido, 0) * 10) / 10;
+
+      return {
+        vehiculo: v,
+        conductorNombre: getConductorName(v.CONDUCTOR),
+        kmVigente,
+        motorCount,
+        proximoMotor,
+        requiereFiltroProximo,
+        lecturas,
+        mantenimientos,
+        fallas,
+        totalHorasDetenido,
+        fechaEmision: todayISO(),
+        horaEmision: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })
+      };
+    }
+
+    function renderInformes() {
+      const query = reportSearchQuery.trim().toLowerCase();
+      const filteredVehiculos = db.Vehiculos.filter(v =>
+        !query ||
+        (v.PATENTE || '').toLowerCase().includes(query) ||
+        (v.MARCA || '').toLowerCase().includes(query) ||
+        (v.MODELO || '').toLowerCase().includes(query)
+      );
+
+      if (!selectedReportVehiculoId || !db.Vehiculos.some(v => v.ID_VEHICULO === selectedReportVehiculoId)) {
+        selectedReportVehiculoId = filteredVehiculos[0]?.ID_VEHICULO || db.Vehiculos[0]?.ID_VEHICULO || '';
+      }
+
+      const data = selectedReportVehiculoId ? getVehicleReportData(selectedReportVehiculoId) : null;
+
+      return `
+        <div class="space-y-5">
+          <!-- Barra de selección y botones de exportación (no se imprimen) -->
+          <div class="no-print bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Buscar por patente, marca o modelo</label>
+                  <input
+                    type="text"
+                    value="${escapeHtml(reportSearchQuery)}"
+                    oninput="onReportSearchChange(this.value)"
+                    placeholder="Ej: KWRT-45, Volvo..."
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Seleccionar Vehículo / Patente</label>
+                  <select
+                    onchange="onReportVehicleChange(this.value)"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    ${filteredVehiculos.map(v => `
+                      <option value="${v.ID_VEHICULO}" ${v.ID_VEHICULO === selectedReportVehiculoId ? 'selected' : ''}>
+                        ${escapeHtml(v.PATENTE)} — ${escapeHtml(v.TIPO_VEHICULO)} (${escapeHtml(v.MARCA)} ${escapeHtml(v.MODELO)})
+                      </option>
+                    `).join('') || `<option value="">Sin coincidencias</option>`}
+                  </select>
+                </div>
+              </div>
+
+              <!-- Botones de exportación -->
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  onclick="exportReportPDF()"
+                  ${!data ? 'disabled' : ''}
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                  Exportar PDF
+                </button>
+                <button
+                  onclick="exportReportWord()"
+                  ${!data ? 'disabled' : ''}
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  Exportar Word (.doc)
+                </button>
+                <button
+                  onclick="exportReportExcel()"
+                  ${!data ? 'disabled' : ''}
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  Exportar Excel (.xls)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Vista previa del informe (área imprimible A4) -->
+          ${data ? renderReportPreviewHTML(data) : `
+            <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400">
+              No hay vehículos disponibles para generar el informe.
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function onReportSearchChange(val) {
+      reportSearchQuery = val;
+      const query = val.trim().toLowerCase();
+      const firstMatch = db.Vehiculos.find(v =>
+        (v.PATENTE || '').toLowerCase().includes(query) ||
+        (v.MARCA || '').toLowerCase().includes(query) ||
+        (v.MODELO || '').toLowerCase().includes(query)
+      );
+      if (firstMatch) selectedReportVehiculoId = firstMatch.ID_VEHICULO;
+      renderCurrentView();
+      const q = document.querySelector('#mainContent input[type=text]');
+      if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    }
+
+    function onReportVehicleChange(id) {
+      selectedReportVehiculoId = id;
+      renderCurrentView();
+    }
+
+    function renderReportPreviewHTML(data) {
+      const v = data.vehiculo;
+      return `
+        <div id="reportPrintArea" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8 space-y-6">
+          <!-- Encabezado del Informe -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-slate-900 pb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-slate-900 text-white font-extrabold text-xl flex items-center justify-center">CF</div>
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Informe de Estado e Historial de Vehículo</h2>
+                <p class="text-xs sm:text-sm text-slate-500 font-medium">${escapeHtml(empresa())} • Reporte Técnico Operativo</p>
+              </div>
+            </div>
+            <div class="text-left sm:text-right text-xs text-slate-600 space-y-0.5">
+              <div><strong>Patente:</strong> <span class="text-slate-900 font-bold text-sm">${escapeHtml(v.PATENTE)}</span></div>
+              <div><strong>Fecha de emisión:</strong> ${escapeHtml(data.fechaEmision)} ${escapeHtml(data.horaEmision)}</div>
+              <div><strong>ID Interno:</strong> ${escapeHtml(v.ID_VEHICULO)}</div>
+            </div>
+          </div>
+
+          <!-- 1. Ficha y estado actual -->
+          <section class="print-break-inside-avoid space-y-3">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-800 border-l-4 border-blue-600 pl-2.5">1. Ficha y Estado Actual</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs sm:text-sm">
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Patente</div>
+                <div class="font-bold text-slate-900 mt-0.5">${escapeHtml(v.PATENTE)}</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Tipo de Vehículo</div>
+                <div class="font-semibold text-slate-900 mt-0.5">${escapeHtml(v.TIPO_VEHICULO)}</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Marca / Modelo</div>
+                <div class="font-semibold text-slate-900 mt-0.5">${escapeHtml(v.MARCA)} ${escapeHtml(v.MODELO)}</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Año</div>
+                <div class="font-semibold text-slate-900 mt-0.5">${escapeHtml(v.AÑO)}</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 col-span-2">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">VIN</div>
+                <div class="font-mono font-semibold text-slate-900 mt-0.5 break-all">${escapeHtml(v.VIN)}</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Conductor Asignado</div>
+                <div class="font-semibold text-slate-900 mt-0.5">${escapeHtml(data.conductorNombre)}</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Estado</div>
+                <div class="mt-1">${statusBadge(v.ESTADO)}</div>
+              </div>
+              <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-blue-700 uppercase">KM_ACTUAL</div>
+                <div class="font-mono font-bold text-blue-900 mt-0.5">${formatNumber(v.KM_ACTUAL)} km</div>
+              </div>
+              <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-blue-700 uppercase">KM_VIGENTE</div>
+                <div class="font-mono font-bold text-blue-900 mt-0.5">${formatNumber(data.kmVigente)} km</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">FECHA_ULTIMO_KM</div>
+                <div class="font-semibold text-slate-900 mt-0.5">${escapeHtml(v.FECHA_ULTIMO_KM || 'Sin registro')}</div>
+              </div>
+              <div class="${data.requiereFiltroProximo ? 'bg-amber-50 border-amber-300' : 'bg-emerald-50 border-emerald-200'} border rounded-xl p-3">
+                <div class="text-[11px] font-semibold uppercase ${data.requiereFiltroProximo ? 'text-amber-800' : 'text-emerald-800'}">Filtro Aire Secundario</div>
+                <div class="text-xs font-bold mt-0.5 ${data.requiereFiltroProximo ? 'text-amber-900' : 'text-emerald-900'}">
+                  ${data.motorCount} mant. MOTOR. ${data.requiereFiltroProximo ? `⚠ Próx. (#${data.proximoMotor}) REQUIERE cambio` : `Próx. (#${data.proximoMotor}) no corresponde`}
+                </div>
+              </div>
+            </div>
+            ${v.OBSERVACIONES ? `<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"><strong>Observaciones de ficha:</strong> ${escapeHtml(v.OBSERVACIONES)}</div>` : ''}
+          </section>
+
+          <!-- 2. Resumen de indicadores -->
+          <section class="print-break-inside-avoid space-y-3">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-800 border-l-4 border-blue-600 pl-2.5">2. Resumen de Indicadores</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div class="rounded-xl border border-slate-200 p-3">
+                <div class="text-2xl font-extrabold text-slate-900">${data.lecturas.length}</div>
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Lecturas de KM</div>
+              </div>
+              <div class="rounded-xl border border-slate-200 p-3">
+                <div class="text-2xl font-extrabold text-blue-700">${data.mantenimientos.length}</div>
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Mantenimientos</div>
+              </div>
+              <div class="rounded-xl border border-slate-200 p-3">
+                <div class="text-2xl font-extrabold text-red-600">${data.fallas.length}</div>
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Fallas Registradas</div>
+              </div>
+              <div class="rounded-xl border border-slate-200 p-3">
+                <div class="text-2xl font-extrabold text-amber-600">${data.totalHorasDetenido} h</div>
+                <div class="text-[11px] font-semibold text-slate-500 uppercase">Horas Detenido</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Historial de Lecturas de Kilometraje -->
+          <section class="print-break-inside-avoid space-y-2">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-800 border-l-4 border-blue-600 pl-2.5">3. Historial de Lecturas de Kilometraje (Registro_Kilometraje)</h3>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-600 uppercase font-bold">
+                  <tr>
+                    <th class="px-3 py-2">Fecha</th>
+                    <th class="px-3 py-2 text-right">KM_REGISTRADO</th>
+                    <th class="px-3 py-2">Conductor</th>
+                    <th class="px-3 py-2">Registrado Por</th>
+                    <th class="px-3 py-2">Observaciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${data.lecturas.map(r => `
+                    <tr>
+                      <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.FECHA_REGISTRO)}</td>
+                      <td class="px-3 py-2 text-right font-mono font-semibold">${formatNumber(r.KM_REGISTRADO)} km</td>
+                      <td class="px-3 py-2">${escapeHtml(getConductorName(r.CONDUCTOR))}</td>
+                      <td class="px-3 py-2 text-slate-600">${escapeHtml(r.REGISTRADO_POR || '-')}</td>
+                      <td class="px-3 py-2 text-slate-600">${escapeHtml(r.OBSERVACIONES || '-')}</td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="5" class="px-3 py-4 text-center text-slate-400">Sin lecturas de kilometraje registradas para este vehículo.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 4. Historial de Mantenimientos y Detalles -->
+          <section class="space-y-3">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-800 border-l-4 border-blue-600 pl-2.5">4. Historial de Mantenimientos y Detalles (Registro_Mantenimiento / Detalle_Mantenimiento)</h3>
+            ${data.mantenimientos.length ? data.mantenimientos.map(m => `
+              <div class="print-break-inside-avoid border border-slate-200 rounded-xl overflow-hidden">
+                <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-slate-900">${escapeHtml(m.FECHA_MANTENIMIENTO)}</span>
+                    <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">${escapeHtml(m.TIPO_MANTENIMIENTO)}</span>
+                    <span class="font-mono font-semibold text-slate-800">${formatNumber(m.KM_MANTENIMIENTO)} km</span>
+                    ${m.TIPO_MANTENIMIENTO === 'MOTOR' ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold">MOTOR #${m.NUM_MANTENIMIENTO_MOTOR}${m.NUM_MANTENIMIENTO_MOTOR % 3 === 0 ? (m.FILTRO_SECUNDARIO_CAMBIADO ? ' • Filtro Sec. Cambiado' : ' • Filtro Sec. Pend.') : ''}</span>` : ''}
+                  </div>
+                  <div class="text-slate-600">
+                    <strong>Resp.:</strong> ${escapeHtml(m.RESPONSABLE || '-')}
+                    ${m.PROXIMO_KM ? ` • <strong>Próx. KM:</strong> ${formatNumber(m.PROXIMO_KM)}` : ''}
+                  </div>
+                </div>
+                ${m.OBSERVACIONES ? `<div class="px-4 py-2 text-xs text-slate-600 bg-white border-b border-slate-100"><strong>Obs.:</strong> ${escapeHtml(m.OBSERVACIONES)}</div>` : ''}
+                <div class="overflow-x-auto">
+                  <table class="w-full text-xs text-left">
+                    <thead class="bg-slate-50/60 text-slate-500 uppercase font-semibold">
+                      <tr>
+                        <th class="px-3 py-1.5">Categoría</th>
+                        <th class="px-3 py-1.5">Componente</th>
+                        <th class="px-3 py-1.5">Marca / Ref.</th>
+                        <th class="px-3 py-1.5">Calidad</th>
+                        <th class="px-3 py-1.5 text-right">Cantidad</th>
+                        <th class="px-3 py-1.5">Unidad</th>
+                        <th class="px-3 py-1.5 text-center">Cambio</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${m.detalles.map(d => `
+                        <tr>
+                          <td class="px-3 py-1.5">${escapeHtml(d.CATEGORIA)}</td>
+                          <td class="px-3 py-1.5 font-medium">${escapeHtml(d.COMPONENTE)}</td>
+                          <td class="px-3 py-1.5">${escapeHtml(d.MARCA_MODELO_REFERENCIA || '-')}</td>
+                          <td class="px-3 py-1.5">${escapeHtml(d.CALIDAD || '-')}</td>
+                          <td class="px-3 py-1.5 text-right font-mono">${escapeHtml(d.CANTIDAD)}</td>
+                          <td class="px-3 py-1.5">${escapeHtml(d.UNIDAD)}</td>
+                          <td class="px-3 py-1.5 text-center">${d.CAMBIO_REALIZADO ? 'Sí' : 'No'}</td>
+                        </tr>
+                      `).join('') || `<tr><td colspan="7" class="px-3 py-2 text-center text-slate-400">Sin ítems de detalle registrados.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `).join('') : `<div class="border border-slate-200 rounded-xl p-4 text-center text-xs text-slate-400">Sin mantenimientos registrados para este vehículo.</div>`}
+          </section>
+
+          <!-- 5. Historial de Fallas y Reparaciones -->
+          <section class="print-break-inside-avoid space-y-2">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-800 border-l-4 border-blue-600 pl-2.5">5. Historial de Fallas y Reparaciones (Registro_Fallas)</h3>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-600 uppercase font-bold">
+                  <tr>
+                    <th class="px-3 py-2">Fecha</th>
+                    <th class="px-3 py-2">Sistema / Componente</th>
+                    <th class="px-3 py-2 text-right">KM_FALLA</th>
+                    <th class="px-3 py-2">Descripción</th>
+                    <th class="px-3 py-2">Estado</th>
+                    <th class="px-3 py-2 text-right">Horas Det.</th>
+                    <th class="px-3 py-2">Responsable</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${data.fallas.map(f => `
+                    <tr>
+                      <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(f.FECHA_REGISTRO)}</td>
+                      <td class="px-3 py-2">
+                        <div class="font-semibold">${escapeHtml(getSistemaName(f.ID_SISTEMA))}</div>
+                        <div class="text-slate-500">${escapeHtml(getComponenteName(f.ID_COMPONENTE))}</div>
+                      </td>
+                      <td class="px-3 py-2 text-right font-mono font-semibold">${formatNumber(f.KM_FALLA)}</td>
+                      <td class="px-3 py-2 max-w-xs">${escapeHtml(f.DESCRIPCION_FALLA)}</td>
+                      <td class="px-3 py-2">${escapeHtml(f.ESTADO_REPARACION)}</td>
+                      <td class="px-3 py-2 text-right font-mono font-bold text-amber-700">${f.horasDetenido} h</td>
+                      <td class="px-3 py-2">${escapeHtml(f.RESPONSABLE || '-')}</td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="7" class="px-3 py-4 text-center text-slate-400">Sin fallas registradas para este vehículo.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function exportReportPDF() {
+      const data = getVehicleReportData(selectedReportVehiculoId);
+      if (!data) return;
+      const originalTitle = document.title;
+      document.title = `Informe_${slug()}_${data.vehiculo.PATENTE}_${data.fechaEmision}`;
+      window.print();
+      setTimeout(() => { document.title = originalTitle; }, 500);
+      showToast('Vista de impresión PDF lista. Selecciona "Guardar como PDF" si deseas descargarlo.', 'info');
+    }
+
+    function exportReportWord() {
+      const data = getVehicleReportData(selectedReportVehiculoId);
+      if (!data) return;
+      const v = data.vehiculo;
+      const filename = `Informe_${slug()}_${v.PATENTE}_${data.fechaEmision}.doc`;
+
+      const htmlDoc = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8" />
+          <title>${escapeHtml(filename)}</title>
+          <style>
+            body { font-family: Calibri, Arial, sans-serif; color: #1e293b; font-size: 10pt; }
+            h1 { font-size: 16pt; color: #0f172a; margin-bottom: 2px; }
+            h2 { font-size: 11.5pt; color: #1d4ed8; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin-top: 16px; }
+            table { border-collapse: collapse; width: 100%; margin-top: 6px; margin-bottom: 10px; font-size: 9pt; }
+            th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
+            th { background-color: #f1f5f9; font-weight: bold; }
+            .right { text-align: right; }
+            .meta { font-size: 9pt; color: #475569; margin-bottom: 12px; }
+            .warn { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <h1>${escapeHtml(empresa())} — Informe de Vehículo ${escapeHtml(v.PATENTE)}</h1>
+          <div class="meta">Fecha de emisión: ${escapeHtml(data.fechaEmision)} ${escapeHtml(data.horaEmision)} | ID Vehículo: ${escapeHtml(v.ID_VEHICULO)}</div>
+
+          <h2>1. Ficha y Estado Actual</h2>
+          <table>
+            <tr>
+              <th>Patente</th><td><b>${escapeHtml(v.PATENTE)}</b></td>
+              <th>Tipo de Vehículo</th><td>${escapeHtml(v.TIPO_VEHICULO)}</td>
+            </tr>
+            <tr>
+              <th>Marca / Modelo</th><td>${escapeHtml(v.MARCA)} ${escapeHtml(v.MODELO)}</td>
+              <th>Año</th><td>${escapeHtml(v.AÑO)}</td>
+            </tr>
+            <tr>
+              <th>VIN</th><td>${escapeHtml(v.VIN)}</td>
+              <th>Conductor Asignado</th><td>${escapeHtml(data.conductorNombre)}</td>
+            </tr>
+            <tr>
+              <th>Estado</th><td>${escapeHtml(v.ESTADO)}</td>
+              <th>FECHA_ULTIMO_KM</th><td>${escapeHtml(v.FECHA_ULTIMO_KM || '-')}</td>
+            </tr>
+            <tr>
+              <th>KM_ACTUAL</th><td class="right">${formatNumber(v.KM_ACTUAL)} km</td>
+              <th>KM_VIGENTE</th><td class="right"><b>${formatNumber(data.kmVigente)} km</b></td>
+            </tr>
+            <tr>
+              <th>Mant. MOTOR Realizados</th><td>${data.motorCount}</td>
+              <th>Filtro Aire Secundario</th><td class="${data.requiereFiltroProximo ? 'warn' : ''}">${data.requiereFiltroProximo ? `Próx. MOTOR #${data.proximoMotor}: REQUIERE CAMBIO` : `Próx. MOTOR #${data.proximoMotor}: No corresponde`}</td>
+            </tr>
+          </table>
+
+          <h2>2. Resumen de Indicadores</h2>
+          <table>
+            <tr>
+              <th>Total Lecturas KM</th>
+              <th>Total Mantenimientos</th>
+              <th>Total Fallas</th>
+              <th>Horas Totales Detenido</th>
+            </tr>
+            <tr>
+              <td>${data.lecturas.length}</td>
+              <td>${data.mantenimientos.length}</td>
+              <td>${data.fallas.length}</td>
+              <td>${data.totalHorasDetenido} h</td>
+            </tr>
+          </table>
+
+          <h2>3. Historial de Lecturas de Kilometraje</h2>
+          <table>
+            <tr><th>Fecha</th><th class="right">KM_REGISTRADO</th><th>Conductor</th><th>Registrado Por</th><th>Observaciones</th></tr>
+            ${data.lecturas.map(r => `
+              <tr>
+                <td>${escapeHtml(r.FECHA_REGISTRO)}</td>
+                <td class="right">${formatNumber(r.KM_REGISTRADO)} km</td>
+                <td>${escapeHtml(getConductorName(r.CONDUCTOR))}</td>
+                <td>${escapeHtml(r.REGISTRADO_POR || '-')}</td>
+                <td>${escapeHtml(r.OBSERVACIONES || '-')}</td>
+              </tr>
+            `).join('') || `<tr><td colspan="5">Sin lecturas registradas.</td></tr>`}
+          </table>
+
+          <h2>4. Historial de Mantenimientos y Detalles</h2>
+          ${data.mantenimientos.map(m => `
+            <p><b>${escapeHtml(m.FECHA_MANTENIMIENTO)} — ${escapeHtml(m.TIPO_MANTENIMIENTO)}</b> | ${formatNumber(m.KM_MANTENIMIENTO)} km | Resp.: ${escapeHtml(m.RESPONSABLE || '-')}${m.TIPO_MANTENIMIENTO === 'MOTOR' ? ` | MOTOR #${m.NUM_MANTENIMIENTO_MOTOR}` : ''}</p>
+            <table>
+              <tr><th>Categoría</th><th>Componente</th><th>Marca / Ref.</th><th>Calidad</th><th class="right">Cantidad</th><th>Unidad</th><th>Cambio</th></tr>
+              ${m.detalles.map(d => `
+                <tr>
+                  <td>${escapeHtml(d.CATEGORIA)}</td>
+                  <td>${escapeHtml(d.COMPONENTE)}</td>
+                  <td>${escapeHtml(d.MARCA_MODELO_REFERENCIA || '-')}</td>
+                  <td>${escapeHtml(d.CALIDAD || '-')}</td>
+                  <td class="right">${escapeHtml(d.CANTIDAD)}</td>
+                  <td>${escapeHtml(d.UNIDAD)}</td>
+                  <td>${d.CAMBIO_REALIZADO ? 'Sí' : 'No'}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="7">Sin ítems de detalle.</td></tr>`}
+            </table>
+          `).join('') || `<p>Sin mantenimientos registrados.</p>`}
+
+          <h2>5. Historial de Fallas y Reparaciones</h2>
+          <table>
+            <tr><th>Fecha</th><th>Sistema</th><th>Componente</th><th class="right">KM_FALLA</th><th>Descripción</th><th>Estado</th><th class="right">Horas Det.</th><th>Responsable</th></tr>
+            ${data.fallas.map(f => `
+              <tr>
+                <td>${escapeHtml(f.FECHA_REGISTRO)}</td>
+                <td>${escapeHtml(getSistemaName(f.ID_SISTEMA))}</td>
+                <td>${escapeHtml(getComponenteName(f.ID_COMPONENTE))}</td>
+                <td class="right">${formatNumber(f.KM_FALLA)}</td>
+                <td>${escapeHtml(f.DESCRIPCION_FALLA)}</td>
+                <td>${escapeHtml(f.ESTADO_REPARACION)}</td>
+                <td class="right">${f.horasDetenido} h</td>
+                <td>${escapeHtml(f.RESPONSABLE || '-')}</td>
+              </tr>
+            `).join('') || `<tr><td colspan="8">Sin fallas registradas.</td></tr>`}
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Archivo Word descargado: ${filename}`, 'success');
+    }
+
+    function exportReportExcel() {
+      const data = getVehicleReportData(selectedReportVehiculoId);
+      if (!data) return;
+      const v = data.vehiculo;
+      const filename = `Informe_${slug()}_${v.PATENTE}_${data.fechaEmision}.xls`;
+
+      const xmlCell = (val, type = 'String') => {
+        const s = String(val ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `<Cell><Data ss:Type="${type}">${s}</Data></Cell>`;
+      };
+      const xmlHeaderRow = (headers) =>
+        `<Row>${headers.map(h => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeHtml(h)}</Data></Cell>`).join('')}</Row>`;
+
+      const detallesRows = [];
+      data.mantenimientos.forEach(m => {
+        m.detalles.forEach(d => {
+          detallesRows.push([
+            m.FECHA_MANTENIMIENTO,
+            m.TIPO_MANTENIMIENTO,
+            d.CATEGORIA,
+            d.COMPONENTE,
+            d.MARCA_MODELO_REFERENCIA || '',
+            d.CALIDAD || '',
+            d.CANTIDAD,
+            d.UNIDAD,
+            d.CAMBIO_REALIZADO ? 'Sí' : 'No'
+          ]);
+        });
+      });
+
+      const spreadsheetXml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Header">
+      <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#1E3A8A" ss:Pattern="Solid"/>
+    </Style>
+    <Style ss:ID="Title">
+      <Font ss:Bold="1" ss:Size="13"/>
+    </Style>
+  </Styles>
+
+  <Worksheet ss:Name="Resumen_Vehiculo">
+    <Table>
+      <Row><Cell ss:StyleID="Title"><Data ss:Type="String">${escapeHtml(empresa())} - Informe de Vehículo ${escapeHtml(v.PATENTE)}</Data></Cell></Row>
+      <Row><Cell><Data ss:Type="String">Fecha emisión: ${escapeHtml(data.fechaEmision)} ${escapeHtml(data.horaEmision)}</Data></Cell></Row>
+      <Row></Row>
+      ${xmlHeaderRow(['Campo', 'Valor'])}
+      <Row>${xmlCell('ID_VEHICULO')}${xmlCell(v.ID_VEHICULO)}</Row>
+      <Row>${xmlCell('PATENTE')}${xmlCell(v.PATENTE)}</Row>
+      <Row>${xmlCell('TIPO_VEHICULO')}${xmlCell(v.TIPO_VEHICULO)}</Row>
+      <Row>${xmlCell('MARCA / MODELO')}${xmlCell(`${v.MARCA} ${v.MODELO}`)}</Row>
+      <Row>${xmlCell('VIN')}${xmlCell(v.VIN)}</Row>
+      <Row>${xmlCell('AÑO')}${xmlCell(v.AÑO, 'Number')}</Row>
+      <Row>${xmlCell('CONDUCTOR')}${xmlCell(data.conductorNombre)}</Row>
+      <Row>${xmlCell('ESTADO')}${xmlCell(v.ESTADO)}</Row>
+      <Row>${xmlCell('KM_ACTUAL')}${xmlCell(v.KM_ACTUAL, 'Number')}</Row>
+      <Row>${xmlCell('KM_VIGENTE')}${xmlCell(data.kmVigente, 'Number')}</Row>
+      <Row>${xmlCell('FECHA_ULTIMO_KM')}${xmlCell(v.FECHA_ULTIMO_KM || '-')}</Row>
+      <Row>${xmlCell('MANTENIMIENTOS_MOTOR')}${xmlCell(data.motorCount, 'Number')}</Row>
+      <Row>${xmlCell('FILTRO_SECUNDARIO_PROXIMO')}${xmlCell(data.requiereFiltroProximo ? `Próx. #${data.proximoMotor}: REQUIERE CAMBIO` : `Próx. #${data.proximoMotor}: No corresponde`)}</Row>
+      <Row>${xmlCell('TOTAL_LECTURAS_KM')}${xmlCell(data.lecturas.length, 'Number')}</Row>
+      <Row>${xmlCell('TOTAL_MANTENIMIENTOS')}${xmlCell(data.mantenimientos.length, 'Number')}</Row>
+      <Row>${xmlCell('TOTAL_FALLAS')}${xmlCell(data.fallas.length, 'Number')}</Row>
+      <Row>${xmlCell('HORAS_TOTALES_DETENIDO')}${xmlCell(data.totalHorasDetenido, 'Number')}</Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="Kilometraje">
+    <Table>
+      ${xmlHeaderRow(['FECHA_REGISTRO', 'KM_REGISTRADO', 'CONDUCTOR', 'REGISTRADO_POR', 'OBSERVACIONES'])}
+      ${data.lecturas.map(r => `
+        <Row>
+          ${xmlCell(r.FECHA_REGISTRO)}
+          ${xmlCell(r.KM_REGISTRADO, 'Number')}
+          ${xmlCell(getConductorName(r.CONDUCTOR))}
+          ${xmlCell(r.REGISTRADO_POR || '')}
+          ${xmlCell(r.OBSERVACIONES || '')}
+        </Row>
+      `).join('')}
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="Mantenimientos">
+    <Table>
+      ${xmlHeaderRow(['FECHA', 'KM_MANTENIMIENTO', 'TIPO', 'NUM_MOTOR', 'FILTRO_SEC_CAMBIADO', 'PROXIMO_KM', 'RESPONSABLE', 'OBSERVACIONES'])}
+      ${data.mantenimientos.map(m => `
+        <Row>
+          ${xmlCell(m.FECHA_MANTENIMIENTO)}
+          ${xmlCell(m.KM_MANTENIMIENTO, 'Number')}
+          ${xmlCell(m.TIPO_MANTENIMIENTO)}
+          ${xmlCell(m.NUM_MANTENIMIENTO_MOTOR || 0, 'Number')}
+          ${xmlCell(m.FILTRO_SECUNDARIO_CAMBIADO ? 'Sí' : 'No')}
+          ${xmlCell(m.PROXIMO_KM || 0, 'Number')}
+          ${xmlCell(m.RESPONSABLE || '')}
+          ${xmlCell(m.OBSERVACIONES || '')}
+        </Row>
+      `).join('')}
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="Detalles_Mantenimiento">
+    <Table>
+      ${xmlHeaderRow(['FECHA_MANT', 'TIPO_MANT', 'CATEGORIA', 'COMPONENTE', 'MARCA_REF', 'CALIDAD', 'CANTIDAD', 'UNIDAD', 'CAMBIO_REALIZADO'])}
+      ${detallesRows.map(r => `
+        <Row>
+          ${xmlCell(r[0])}${xmlCell(r[1])}${xmlCell(r[2])}${xmlCell(r[3])}${xmlCell(r[4])}${xmlCell(r[5])}${xmlCell(r[6], 'Number')}${xmlCell(r[7])}${xmlCell(r[8])}
+        </Row>
+      `).join('')}
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="Fallas">
+    <Table>
+      ${xmlHeaderRow(['FECHA', 'SISTEMA', 'COMPONENTE', 'KM_FALLA', 'DESCRIPCION', 'ESTADO', 'HORAS_DETENIDO', 'RESPONSABLE'])}
+      ${data.fallas.map(f => `
+        <Row>
+          ${xmlCell(f.FECHA_REGISTRO)}
+          ${xmlCell(getSistemaName(f.ID_SISTEMA))}
+          ${xmlCell(getComponenteName(f.ID_COMPONENTE))}
+          ${xmlCell(f.KM_FALLA, 'Number')}
+          ${xmlCell(f.DESCRIPCION_FALLA)}
+          ${xmlCell(f.ESTADO_REPARACION)}
+          ${xmlCell(f.horasDetenido, 'Number')}
+          ${xmlCell(f.RESPONSABLE || '')}
+        </Row>
+      `).join('')}
+    </Table>
+  </Worksheet>
+</Workbook>`;
+
+      const blob = new Blob(['\ufeff', spreadsheetXml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Archivo Excel descargado: ${filename}`, 'success');
+    }
+
+    // Inicialización al cargar
+    window.addEventListener('DOMContentLoaded', () => {
+      renderNav();
+      renderCurrentView();
+    });
+  </script>
+</body>
+</html>
