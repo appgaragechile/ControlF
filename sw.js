@@ -1,7 +1,7 @@
-const CACHE = 'cf-flotas-v1';
+const CACHE = 'cf-flotas-v2';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json', './icon.svg'])));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png'])));
   self.skipWaiting();
 });
 
